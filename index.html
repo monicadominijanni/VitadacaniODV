@@ -44,7 +44,9 @@
   .spot svg{width:100%;border-radius:12px;cursor:crosshair;display:block}
   .wsgrid{border-collapse:collapse;margin:10px auto;font-family:monospace}
   .wsgrid td{width:30px;height:30px;text-align:center;background:#3a3558;border:1px solid #221f38;font-weight:700;padding:0}
-  .wsgrid td.blank{background:transparent;border:none}
+  .wsgrid td{cursor:pointer;user-select:none}
+  .wsgrid td.sel{background:#f2b544;color:#2b2100}
+  .wsgrid td.found{background:var(--ok);color:#10301a}
   .words{list-style:none;padding:0;display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
   .words li{background:#3a3558;border-radius:999px;padding:4px 12px}
   .words li.found{background:var(--ok);color:#10301a;text-decoration:line-through}
@@ -89,23 +91,8 @@
 
 <main>
 
-  <!-- GETTONE -->
-  <section class="screen active" id="gate">
-    <h1>Il mistero della zampa scomparsa</h1>
-    <div class="card">
-      <p>Per giocare serve un <strong>gettone</strong>. Il gettone è un'offerta libera per <strong>Vita da Cani</strong>: i cani del rifugio aspettano una famiglia, e ogni offerta aiuta a curarli.</p>
-      <p class="gate-note">Fai la tua offerta alla postazione o dal link qui sotto, poi inserisci il codice che ti verrà consegnato.</p>
-      <a class="btn" id="donateLink" href="#" target="_blank" rel="noopener">Vai alla pagina donazioni</a>
-      <div class="answer">
-        <input id="tokenInput" type="text" placeholder="Codice gettone" autocomplete="off" aria-label="Codice gettone">
-        <button id="tokenGo">Entra</button>
-      </div>
-      <div class="feedback" id="tokenMsg"></div>
-    </div>
-  </section>
-
   <!-- INTRO -->
-  <section class="screen" id="intro">
+  <section class="screen active" id="intro">
     <div class="card">
       <div class="stage-num">Nuova indagine</div>
       <h1 id="introTitle"></h1>
@@ -148,8 +135,6 @@
 <script>
 // ====== CONFIGURAZIONE ======
 const DONATION_URL = "https://www.vitadacani.org/"; // sostituisci con la pagina donazioni reale
-// Codici gettone validi. Sono generati dallo staff (vedi README). "DEMO-GIOCA" è solo per le prove: eliminalo prima dell'evento.
-const TOKEN_CODES = ["DEMO-GIOCA"];
 
 // ====== STORIE (ognuna ha 4 stanze + la stanza finale dell'anagramma) ======
 // {N} viene sostituito con il nome del cane scelto a caso per quella partita.
@@ -403,14 +388,15 @@ MECH.slide = () => {
   };
 };
 
-// Griglia di parole da trovare
+// Griglia di parole: le parole si trovano selezionando le lettere nella griglia, non scrivendole.
 MECH.word = () => {
   const letters = "ABCDEFGHILMNOPQRSTUVZ";
   const words = [norm(G.N), ...(G.story.words || ["OSSO","PALLA","CUCCIA"]).map(norm)].slice(0,4);
   const size = 10;
-  let grid;
+  let grid, placements;
   do {
     grid = Array.from({length:size}, () => Array(size).fill(""));
+    placements = [];
     let ok = true;
     for (const w of words){
       let placed = false;
@@ -424,7 +410,12 @@ MECH.word = () => {
           if (cell && cell !== w[k]) { fits = false; break; }
         }
         if (!fits) continue;
-        for (let k = 0; k < w.length; k++) grid[r + dir[0]*k][c + dir[1]*k] = w[k];
+        const cells = [];
+        for (let k = 0; k < w.length; k++){
+          grid[r + dir[0]*k][c + dir[1]*k] = w[k];
+          cells.push([r + dir[0]*k, c + dir[1]*k]);
+        }
+        placements.push({ w, cells });
         placed = true;
       }
       if (!placed) ok = false;
@@ -433,23 +424,41 @@ MECH.word = () => {
   } while (true);
   for (let r = 0; r < size; r++) for (let c = 0; c < size; c++)
     if (!grid[r][c]) grid[r][c] = letters[Math.floor(Math.random()*letters.length)];
-  const rows = grid.map(row => `<tr>${row.map(ch => `<td>${ch}</td>`).join("")}</tr>`).join("");
+  const rows = grid.map((row,r) => `<tr>${row.map((ch,c) => `<td data-r="${r}" data-c="${c}">${ch}</td>`).join("")}</tr>`).join("");
   const remaining = new Set(words);
   return {
-    text: "Nella griglia sono nascoste 4 parole legate al cane. Trovale (in orizzontale o in verticale) e scrivile una alla volta.",
+    text: "Nella griglia sono nascoste 4 parole legate al cane, in orizzontale o in verticale. Per trovarne una, tocca la sua prima lettera e poi l'ultima: se le due caselle delimitano una parola della lista, la parola si colora.",
     html: `<table class="wsgrid">${rows}</table>
-      <ul class="words">${words.map(w => `<li data-w="${w}">${w}</li>`).join("")}</ul>
-      <div class="answer"><input id="ans" type="text" placeholder="Parola trovata" autocomplete="off"><button id="go">Controlla</button></div>`,
+      <ul class="words">${words.map(w => `<li data-w="${w}">${w}</li>`).join("")}</ul>`,
     init(){
-      wireAnswer(v => {
-        const w = norm(v);
-        if (remaining.has(w)){
-          remaining.delete(w);
-          document.querySelector(`#stage li[data-w="${w}"]`).classList.add("found");
-          $("ans").value = "";
+      const cellEl = (r,c) => document.querySelector(`#stage td[data-r="${r}"][data-c="${c}"]`);
+      let first = null;
+      document.querySelectorAll("#stage td").forEach(td => td.onclick = () => {
+        if (G.locked) return;
+        const r = +td.dataset.r, c = +td.dataset.c;
+        if (!first){ first = [r,c]; td.classList.add("sel"); return; }
+        const [r0,c0] = first;
+        first = null;
+        document.querySelectorAll("#stage td.sel").forEach(x => x.classList.remove("sel"));
+        if (r0 === r && c0 === c) return;
+        if (r0 !== r && c0 !== c){ wrong("Le parole sono dritte: vanno in orizzontale o in verticale."); return; }
+        const dr = Math.sign(r - r0), dc = Math.sign(c - c0);
+        const cells = [];
+        let rr = r0, cc = c0;
+        while (true){
+          cells.push([rr,cc]);
+          if (rr === r && cc === c) break;
+          rr += dr; cc += dc;
+        }
+        const same = (a,b) => a.length === b.length && a.every(([x,y]) => b.some(([p,q]) => p === x && q === y));
+        const hit = placements.find(p => remaining.has(p.w) && same(p.cells, cells));
+        if (hit){
+          remaining.delete(hit.w);
+          hit.cells.forEach(([x,y]) => cellEl(x,y).classList.add("found"));
+          document.querySelector(`#stage li[data-w="${hit.w}"]`).classList.add("found");
           if (remaining.size === 0) solved("Hai trovato tutte le parole!");
-          else setFb(true, "Trovata: " + w + ". Ne mancano " + remaining.size + ".");
-        } else wrong("Questa parola non è nella lista, o l'hai già scritta.");
+          else setFb(true, "Trovata: " + hit.w + ". Ne mancano " + remaining.size + ".");
+        } else wrong("Qui non c'è nessuna parola da trovare.");
       });
     }
   };
@@ -541,31 +550,7 @@ MECH.anagram = () => {
 </script>
 <script>
 // ====== FLUSSO DI GIOCO ======
-function usedCodes(){
-  try { return JSON.parse(localStorage.getItem("vdcUsed") || "[]"); } catch(e){ return []; }
-}
-function saveUsed(list){
-  try { localStorage.setItem("vdcUsed", JSON.stringify(list)); } catch(e){}
-}
-
-function checkToken(){
-  const code = $("tokenInput").value.trim().toUpperCase();
-  const msg = $("tokenMsg");
-  const valid = TOKEN_CODES.map(c => c.toUpperCase());
-  if (!valid.includes(code)){
-    msg.className = "feedback bad"; msg.textContent = "Codice non valido. Chiedi allo staff il codice del tuo gettone.";
-    return;
-  }
-  const used = usedCodes();
-  if (used.includes(code)){
-    msg.className = "feedback bad"; msg.textContent = "Questo gettone è già stato usato su questo dispositivo.";
-    return;
-  }
-  used.push(code); saveUsed(used);
-  msg.textContent = "";
-  newGame();
-}
-
+// Il gioco si avvia dall'operatore, dopo l'offerta: nessun codice da inserire.
 function newGame(){
   const story = pick(STORIES);
   const dog = pick(DOGS);
@@ -651,11 +636,9 @@ function finale(){
 }
 
 // ====== COLLEGAMENTI ======
-$("donateLink").href = DONATION_URL;
-$("tokenGo").onclick = checkToken;
-$("tokenInput").onkeydown = e => { if (e.key === "Enter") checkToken(); };
 $("startBtn").onclick = beginGame;
-$("againBtn").onclick = () => { G = null; clearInterval(window._t); show("gate"); $("tokenInput").value = ""; $("tokenMsg").textContent = ""; };
+$("againBtn").onclick = () => { clearInterval(G && G.timer); newGame(); };
+newGame();
 </script>
 </body>
 </html>
