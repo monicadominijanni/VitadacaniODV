@@ -71,7 +71,8 @@
   .oddgrid div.right{background:var(--ok)}
   .simon{display:grid;grid-template-columns:1fr 1fr;gap:12px;max-width:300px;margin:12px auto}
   .pad{aspect-ratio:1;border-radius:18px;opacity:.5;margin:0;padding:0;border:0}
-  .pad.lit{opacity:1}
+  .pad.lit{opacity:1;transform:scale(1.06);box-shadow:0 0 0 5px #fff}
+  .pad{transition:transform .15s,box-shadow .15s,opacity .15s}
   .match{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
   button.opt.sel{outline:3px solid var(--accent)}
   footer{color:var(--muted);font-size:13px;text-align:center;padding:0 18px 24px}
@@ -555,8 +556,8 @@ MECH.word = () => {
 // Mini cruciverba fisso
 // Tre griglie diverse: una a caso per partita. Ogni riga è scritta come nella griglia (. = casella vuota).
 const CROSSES = [
-  { rows:["PALLA","A.E..","P.C..","P.C..","A.A.."], ans:"PALLA, PAPPA e LECCA",
-    clue:`<div class="clues"><strong>Orizzontali</strong>: 1. Il gioco preferito dai cani (5)<br><strong>Verticali</strong>: 1. Il cibo del cane, come si dice di solito (5) · 2. Il verbo del gesto affettuoso del cane con la lingua (5)</div>` },
+  { rows:["PALLA","A.E..","P.C..","P.C..","A.A..","..R..","..E.."], ans:"PALLA, PAPPA e LECCARE",
+    clue:`<div class="clues"><strong>Orizzontali</strong>: 1. Il gioco preferito dai cani (5)<br><strong>Verticali</strong>: 1. Il cibo del cane, come si dice di solito (5) · 2. Il verbo del gesto affettuoso del cane: lo fa con la lingua (7)</div>` },
   { rows:["ZAMPA","..O.M","..R.I","..S.C","..O.O"], ans:"ZAMPA, MORSO e AMICO",
     clue:`<div class="clues"><strong>Orizzontali</strong>: 1. La parte del cane che serve a camminare (5)<br><strong>Verticali</strong>: 1. Il gesto di chi stringe i denti su qualcosa (5) · 2. Il compagno fedele che ogni cane è per la sua famiglia (5)</div>` },
   { rows:["COLLO","A...D","R...O","N...R","E...E"], ans:"COLLO, CARNE e ODORE",
@@ -565,9 +566,9 @@ const CROSSES = [
 MECH.cross = () => {
   const X = pick(CROSSES), CS = X.rows;
   let rows = "";
-  for (let r = 0; r < 5; r++){
+  for (let r = 0; r < CS.length; r++){
     rows += "<tr>";
-    for (let c = 0; c < 5; c++){
+    for (let c = 0; c < CS[0].length; c++){
       const ch = CS[r][c];
       rows += ch === "." ? `<td class="blank"></td>` : `<td><input data-r="${r}" data-c="${c}" maxlength="1" autocomplete="off"></td>`;
     }
@@ -657,7 +658,7 @@ MECH.odd = () => {
 
 // Ripeti le zampe: una sequenza colorata da ripetere
 MECH.simon = () => {
-  const COL = [{n:"rosso", c:"#e76f51"}, {n:"giallo", c:"#f2b544"}, {n:"verde", c:"#6fbf73"}, {n:"blu", c:"#4aa3df"}];
+  const COL = [{n:"rosso", c:"#e76f51", f:523}, {n:"giallo", c:"#f2b544", f:659}, {n:"verde", c:"#6fbf73", f:784}, {n:"blu", c:"#4aa3df", f:880}];
   const seq = Array.from({length:4}, () => Math.floor(Math.random() * 4));
   return {
     text: "Il cane ha imparato una sequenza di 4 zampe colorate. Guarda come si accendono, poi toccale nello stesso ordine.",
@@ -671,14 +672,14 @@ MECH.simon = () => {
         G.locked = true; input = [];
         $("simonMsg").textContent = "Guarda...";
         seq.forEach((v,k) => {
-          setTimeout(() => { if (G.i !== id) return; pads[v].classList.add("lit"); setTimeout(() => pads[v].classList.remove("lit"), 350); }, 400 + k*700);
+          setTimeout(() => { if (G.i !== id) return; pads[v].classList.add("lit"); playNote(COL[v].f); setTimeout(() => pads[v].classList.remove("lit"), 500); }, 400 + k*700);
         });
         setTimeout(() => { if (G.i !== id) return; G.locked = false; $("simonMsg").textContent = "Ora tocca a te."; }, 400 + seq.length*700);
       };
       pads.forEach(p => p.onclick = () => {
         if (G.locked) return;
         const i = +p.dataset.i;
-        p.classList.add("lit"); setTimeout(() => p.classList.remove("lit"), 250);
+        p.classList.add("lit"); playNote(COL[i].f); setTimeout(() => p.classList.remove("lit"), 250);
         input.push(i);
         const k = input.length - 1;
         if (input[k] !== seq[k]) { wrong("Non è l'ordine giusto: ascolta di nuovo."); play(); }
@@ -786,6 +787,7 @@ function newGame(){
 }
 
 function beginGame(){
+  startMusic();
   G.t0 = Date.now();
   clearInterval(G.timer);
   G.timer = setInterval(tick, 500);
@@ -898,6 +900,31 @@ function playSound(ok){
     else { tone(180, 0, 0.35, "sawtooth", 0.12); }
   } catch(e){}
 }
+// Una singola nota, usata dalla sequenza colorata
+function playNote(f){
+  if (!soundOn) return;
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    tone(f, 0, 0.3, "sine", 0.2);
+  } catch(e){}
+}
+
+// Musichetta di sottofondo: una melodia semplice in loop, molto piano
+const BG_NOTES = [262, 330, 392, 330, 294, 349, 440, 349];
+let bgTimer = null, bgStep = 0;
+function startMusic(){
+  if (bgTimer) return;
+  bgTimer = setInterval(() => {
+    if (!soundOn) return;
+    try {
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      tone(BG_NOTES[bgStep++ % BG_NOTES.length], 0, 0.45, "triangle", 0.05);
+    } catch(e){}
+  }, 500);
+}
+
 $("soundBtn").onclick = () => {
   soundOn = !soundOn;
   $("soundBtn").textContent = soundOn ? "🔊" : "🔇";
