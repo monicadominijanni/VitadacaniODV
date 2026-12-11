@@ -97,7 +97,7 @@
       <div class="stage-num">Nuova indagine</div>
       <h1 id="introTitle"></h1>
       <p id="introText"></p>
-      <p class="hint">Il gioco dura circa cinque minuti: cinque stanze da risolvere, poi scoprirai quale cane ti aspetta.</p>
+      <p class="hint"><strong>Leggi con attenzione.</strong> Questo racconto non comparirà più: per alcune stanze ti servirà ricordare il nome del cane e i dettagli della storia. Il gioco dura circa cinque minuti: cinque stanze, poi scoprirai quale cane ti aspetta.</p>
       <button id="startBtn">Inizia le indagini</button>
     </div>
   </section>
@@ -351,40 +351,75 @@ function portraitUrl(){
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300"><rect width="300" height="300" fill="#2e4a3a"/><circle cx="150" cy="150" r="110" fill="#c9a66b"/><ellipse cx="80" cy="95" rx="38" ry="60" fill="#8a5a3c" transform="rotate(-20 80 95)"/><ellipse cx="220" cy="95" rx="38" ry="60" fill="#8a5a3c" transform="rotate(20 220 95)"/><ellipse cx="115" cy="140" rx="14" ry="16" fill="#fff"/><ellipse cx="185" cy="140" rx="14" ry="16" fill="#fff"/><circle cx="118" cy="142" r="7" fill="#222"/><circle cx="182" cy="142" r="7" fill="#222"/><ellipse cx="150" cy="195" rx="22" ry="17" fill="#222"/><path d="M150 212 q-18 22 -34 8 M150 212 q18 22 34 8" stroke="#222" stroke-width="5" fill="none"/></svg>`;
   return "url(\"data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg) + "\")";
 }
+// Puzzle: nove pezzi sparsi sul tavolo, da trascinare al posto giusto nel quadro.
 MECH.slide = () => {
-  let arr = [0,1,2,3,4,5,6,7,8];
-  const nb = p => { const r = Math.floor(p/3), c = p%3, out = []; if (r>0) out.push(p-3); if (r<2) out.push(p+3); if (c>0) out.push(p-1); if (c<2) out.push(p+1); return out; };
-  for (let k = 0; k < 150; k++){ const b = arr.indexOf(8); const n = pick(nb(b)); [arr[b],arr[n]] = [arr[n],arr[b]]; }
+  const W = Math.floor(Math.min(340, ($("stage").clientWidth || 340) - 8) / 3) * 3;
+  const cell = W / 3;
+  const trayTop = 3 * cell + 24;
   const url = portraitUrl();
-  function render(){
-    const board = $("board");
-    board.innerHTML = "";
-    arr.forEach((v,i) => {
-      const t = document.createElement("div");
-      if (v === 8){ t.className = "tile empty"; }
-      else {
-        t.className = "tile";
-        t.style.backgroundImage = url;
-        t.style.backgroundPosition = ((v%3)*50) + "% " + (Math.floor(v/3)*50) + "%";
-        t.onclick = () => move(i);
-      }
-      board.appendChild(t);
-    });
-  }
-  function move(i){
-    if (G.locked) return;
-    const b = arr.indexOf(8);
-    if (nb(b).includes(i)){
-      [arr[b],arr[i]] = [arr[i],arr[b]];
-      render();
-      if (arr.every((v,k) => v === k)) solved("Il ritratto è di nuovo intero!");
-      else setFb(true, "Ci sei quasi.");
-    } else wrong("Questa tessera non può scorrere lì.");
-  }
+  const rnd = (a,b) => a + Math.floor(Math.random() * (b - a + 1));
   return {
-    text: "Il ritratto di " + G.N + " è andato in pezzi. Scorri le tessere, una alla volta, nello spazio vuoto fino a ricomporlo.",
-    html: `<div id="board" class="board"></div>`,
-    init(){ render(); }
+    text: "Il ritratto del cane scomparso è andato in pezzi e i nove pezzi sono sparsi sul tavolo. Trascinali uno alla volta nel quadro, nel punto giusto.",
+    html: `<div id="puz" style="position:relative;width:${W}px;height:${trayTop + 3*cell + 10}px;margin:0 auto"></div>`,
+    init(){
+      const puz = $("puz");
+      for (let i = 0; i < 9; i++){
+        const s = document.createElement("div");
+        s.style.cssText = `position:absolute;left:${(i%3)*cell}px;top:${Math.floor(i/3)*cell}px;width:${cell}px;height:${cell}px;border:2px dashed #b9b1c9;box-sizing:border-box;border-radius:6px`;
+        puz.appendChild(s);
+      }
+      let placed = 0;
+      shuffle([0,1,2,3,4,5,6,7,8]).forEach(v => {
+        const p = document.createElement("div");
+        p.style.position = "absolute";
+        p.style.width = cell + "px";
+        p.style.height = cell + "px";
+        p.style.backgroundImage = url;
+        p.style.backgroundSize = "300% 300%";
+        p.style.backgroundPosition = ((v%3)*50) + "% " + (Math.floor(v/3)*50) + "%";
+        p.style.borderRadius = "6px";
+        p.style.boxShadow = "0 4px 10px rgba(0,0,0,.4)";
+        p.style.touchAction = "none";
+        p.style.cursor = "grab";
+        p.style.left = rnd(0, W - cell) + "px";
+        p.style.top = (trayTop + rnd(0, 2*cell)) + "px";
+        puz.appendChild(p);
+
+        let drag = null;
+        const drop = () => {
+          const cx = p.offsetLeft + cell/2, cy = p.offsetTop + cell/2;
+          const sx = (v%3)*cell + cell/2, sy = Math.floor(v/3)*cell + cell/2;
+          const dist = Math.hypot(cx - sx, cy - sy);
+          if (dist < cell * 0.45){
+            p.style.left = (v%3)*cell + "px";
+            p.style.top = Math.floor(v/3)*cell + "px";
+            p.style.cursor = "default";
+            p.style.zIndex = 1;
+            p.onpointerdown = null;
+            p.onpointermove = null;
+            p.onpointerup = null;
+            placed++;
+            if (placed === 9) solved("Il ritratto è di nuovo intero!");
+            else setFb(true, "Pezzo al posto giusto. Ne mancano " + (9 - placed) + ".");
+          } else if (cy < 3*cell + 10){
+            wrong("Quel pezzo non va in quel punto del quadro.");
+          }
+        };
+        p.onpointerdown = e => {
+          if (G.locked) return;
+          p.setPointerCapture(e.pointerId);
+          drag = { sx: e.clientX, sy: e.clientY, ox: p.offsetLeft, oy: p.offsetTop };
+          p.style.zIndex = 5;
+        };
+        p.onpointermove = e => {
+          if (!drag) return;
+          p.style.left = (drag.ox + e.clientX - drag.sx) + "px";
+          p.style.top = (drag.oy + e.clientY - drag.sy) + "px";
+        };
+        p.onpointerup = () => { if (!drag) return; drag = null; p.style.zIndex = 2; drop(); };
+        p.onpointercancel = () => { drag = null; };
+      });
+    }
   };
 };
 
@@ -429,7 +464,7 @@ MECH.word = () => {
   return {
     text: "Nella griglia sono nascoste 4 parole legate al cane, in orizzontale o in verticale. Per trovarne una, tocca la sua prima lettera e poi l'ultima: se le due caselle delimitano una parola della lista, la parola si colora.",
     html: `<table class="wsgrid">${rows}</table>
-      <ul class="words">${words.map(w => `<li data-w="${w}">${w}</li>`).join("")}</ul>`,
+      <ul class="words">${words.map(w => `<li data-w="${w}">${w === norm(G.N) ? "Il nome del cane" : w}</li>`).join("")}</ul>`,
     init(){
       const cellEl = (r,c) => document.querySelector(`#stage td[data-r="${r}"][data-c="${c}"]`);
       let first = null;
