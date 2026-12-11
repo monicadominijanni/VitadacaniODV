@@ -351,73 +351,88 @@ function portraitUrl(){
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300"><rect width="300" height="300" fill="#2e4a3a"/><circle cx="150" cy="150" r="110" fill="#c9a66b"/><ellipse cx="80" cy="95" rx="38" ry="60" fill="#8a5a3c" transform="rotate(-20 80 95)"/><ellipse cx="220" cy="95" rx="38" ry="60" fill="#8a5a3c" transform="rotate(20 220 95)"/><ellipse cx="115" cy="140" rx="14" ry="16" fill="#fff"/><ellipse cx="185" cy="140" rx="14" ry="16" fill="#fff"/><circle cx="118" cy="142" r="7" fill="#222"/><circle cx="182" cy="142" r="7" fill="#222"/><ellipse cx="150" cy="195" rx="22" ry="17" fill="#222"/><path d="M150 212 q-18 22 -34 8 M150 212 q18 22 34 8" stroke="#222" stroke-width="5" fill="none"/></svg>`;
   return "url(\"data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg) + "\")";
 }
-// Puzzle: nove pezzi sparsi sul tavolo, da trascinare al posto giusto nel quadro.
+// Puzzle a incastro: sei pezzi con sporgenze e incavi, da trascinare e incastrare nel quadro.
+const PORTRAIT_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300"><rect width="300" height="300" fill="#2e4a3a"/><circle cx="150" cy="150" r="110" fill="#c9a66b"/><ellipse cx="80" cy="95" rx="38" ry="60" fill="#8a5a3c" transform="rotate(-20 80 95)"/><ellipse cx="220" cy="95" rx="38" ry="60" fill="#8a5a3c" transform="rotate(20 220 95)"/><ellipse cx="115" cy="140" rx="14" ry="16" fill="#fff"/><ellipse cx="185" cy="140" rx="14" ry="16" fill="#fff"/><circle cx="118" cy="142" r="7" fill="#222"/><circle cx="182" cy="142" r="7" fill="#222"/><ellipse cx="150" cy="195" rx="22" ry="17" fill="#222"/><path d="M150 212 q-18 22 -34 8 M150 212 q18 22 34 8" stroke="#222" stroke-width="5" fill="none"/></svg>`;
 MECH.slide = () => {
-  const W = Math.floor(Math.min(340, ($("stage").clientWidth || 340) - 8) / 3) * 3;
-  const cell = W / 3;
-  const trayTop = 3 * cell + 24;
-  const url = portraitUrl();
+  const R = 2, C = 3;
+  const avail = Math.min(340, ($("stage").clientWidth || 340) - 8);
+  const s = Math.floor(avail / C);
+  const m = Math.round(s * 0.28);
+  const W = s * C, H = s * R;
+  const trayTop = H + 34;
   const rnd = (a,b) => a + Math.floor(Math.random() * (b - a + 1));
+  const uri = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(PORTRAIT_SVG);
+  // hE[r][c] = +1: il pezzo in alto ha una sporgenza in basso; -1: il contrario. vE analogo a destra.
+  const hE = Array.from({length: R-1}, () => Array.from({length: C}, () => Math.random() < .5 ? 1 : -1));
+  const vE = Array.from({length: R}, () => Array.from({length: C-1}, () => Math.random() < .5 ? 1 : -1));
+  // Lato da (x0,y0) a (x1,y1) con una sporgenza circolare verso (bx,by).
+  const arc = (x0,y0,x1,y1,bx,by) => {
+    const ux = x1-x0, uy = y1-y0;
+    const ax = x0 + ux*0.35, ay = y0 + uy*0.35, qx = x0 + ux*0.65, qy = y0 + uy*0.65;
+    const sweep = (ux*by - uy*bx) < 0 ? 1 : 0;
+    const rad = s*0.16;
+    return ` L ${ax} ${ay} A ${rad} ${rad} 0 1 ${sweep} ${qx} ${qy} L ${x1} ${y1}`;
+  };
+  const shape = (r,c) => {
+    let d = "M 0 0";
+    d += r === 0 ? ` L ${s} 0` : arc(0,0,s,0, 0, hE[r-1][c] === 1 ? 1 : -1);
+    d += c === C-1 ? ` L ${s} ${s}` : arc(s,0,s,s, vE[r][c] === 1 ? 1 : -1, 0);
+    d += r === R-1 ? ` L 0 ${s}` : arc(s,s,0,s, 0, hE[r][c] === 1 ? 1 : -1);
+    d += c === 0 ? ` L 0 0` : arc(0,s,0,0, vE[r][c-1] === 1 ? 1 : -1, 0);
+    return d + " Z";
+  };
   return {
-    text: "Il ritratto del cane scomparso è andato in pezzi e i nove pezzi sono sparsi sul tavolo. Trascinali uno alla volta nel quadro, nel punto giusto.",
-    html: `<div id="puz" style="position:relative;width:${W}px;height:${trayTop + 3*cell + 10}px;margin:0 auto"></div>`,
+    text: "Il ritratto del cane scomparso è andato in pezzi: sei pezzi a forma di puzzle sono sparsi sul tavolo. Trascinali e incastrali nel punto giusto: un pezzo si blocca quando è al suo posto.",
+    html: `<div id="puz" style="position:relative;width:${W}px;height:${trayTop + s*R/2 + 2*m + 10}px;margin:0 auto"></div>`,
     init(){
       const puz = $("puz");
-      for (let i = 0; i < 9; i++){
-        const s = document.createElement("div");
-        s.style.cssText = `position:absolute;left:${(i%3)*cell}px;top:${Math.floor(i/3)*cell}px;width:${cell}px;height:${cell}px;border:2px dashed #b9b1c9;box-sizing:border-box;border-radius:6px`;
-        puz.appendChild(s);
-      }
+      const frame = document.createElement("div");
+      frame.style.cssText = `position:absolute;left:0;top:0;width:${W}px;height:${H}px;border:2px dashed #b9b1c9;box-sizing:border-box;border-radius:6px`;
+      puz.appendChild(frame);
       let placed = 0;
-      shuffle([0,1,2,3,4,5,6,7,8]).forEach(v => {
-        const p = document.createElement("div");
-        p.style.position = "absolute";
-        p.style.width = cell + "px";
-        p.style.height = cell + "px";
-        p.style.backgroundImage = url;
-        p.style.backgroundSize = "300% 300%";
-        p.style.backgroundPosition = ((v%3)*50) + "% " + (Math.floor(v/3)*50) + "%";
-        p.style.borderRadius = "6px";
-        p.style.boxShadow = "0 4px 10px rgba(0,0,0,.4)";
-        p.style.touchAction = "none";
-        p.style.cursor = "grab";
-        p.style.left = rnd(0, W - cell) + "px";
-        p.style.top = (trayTop + rnd(0, 2*cell)) + "px";
-        puz.appendChild(p);
+      const total = R * C;
+      const order = shuffle([...Array(total).keys()]);
+      order.forEach((idx, i) => {
+        const r = Math.floor(idx / C), c = idx % C;
+        const id = "cp" + Math.random().toString(36).slice(2,8);
+        const d = shape(r,c);
+        const w = document.createElement("div");
+        w.style.cssText = `position:absolute;width:${s+2*m}px;height:${s+2*m}px;pointer-events:none;touch-action:none;z-index:3;`;
+        w.style.left = Math.max(0, Math.min(W - (s+2*m), (i % 3) * s + rnd(-m/2, m/2))) + "px";
+        w.style.top = (trayTop + Math.floor(i / 3) * (s + m/2) + rnd(0, m/2)) + "px";
+        w.innerHTML = `<svg viewBox="${-m} ${-m} ${s+2*m} ${s+2*m}" width="${s+2*m}" height="${s+2*m}" style="display:block;overflow:visible;pointer-events:none">
+          <defs><clipPath id="${id}"><path d="${d}"/></clipPath></defs>
+          <image href="${uri}" x="${-c*s}" y="${-(W-H)/2 - r*s}" width="${W}" height="${W}" clip-path="url(#${id})" style="pointer-events:auto;cursor:grab"/>
+          <path d="${d}" fill="none" stroke="#f5efe6" stroke-width="2" opacity=".7" style="pointer-events:none"/>
+        </svg>`;
+        puz.appendChild(w);
 
         let drag = null;
-        const drop = () => {
-          const cx = p.offsetLeft + cell/2, cy = p.offsetTop + cell/2;
-          const sx = (v%3)*cell + cell/2, sy = Math.floor(v/3)*cell + cell/2;
-          const dist = Math.hypot(cx - sx, cy - sy);
-          if (dist < cell * 0.45){
-            p.style.left = (v%3)*cell + "px";
-            p.style.top = Math.floor(v/3)*cell + "px";
-            p.style.cursor = "default";
-            p.style.zIndex = 1;
-            p.onpointerdown = null;
-            p.onpointermove = null;
-            p.onpointerup = null;
+        const checkDrop = () => {
+          const ox = w.offsetLeft + m, oy = w.offsetTop + m;
+          if (Math.hypot(ox - c*s, oy - r*s) < s * 0.35){
+            w.style.left = (c*s - m) + "px";
+            w.style.top = (r*s - m) + "px";
+            w.style.zIndex = 2;
+            w.dataset.done = "1";
             placed++;
-            if (placed === 9) solved("Il ritratto è di nuovo intero!");
-            else setFb(true, "Pezzo al posto giusto. Ne mancano " + (9 - placed) + ".");
-          } else if (cy < 3*cell + 10){
-            wrong("Quel pezzo non va in quel punto del quadro.");
+            if (placed === total) solved("Il ritratto è di nuovo intero!");
+            else setFb(true, "Pezzo incastrato! Ne mancano " + (total - placed) + ".");
           }
         };
-        p.onpointerdown = e => {
-          if (G.locked) return;
-          p.setPointerCapture(e.pointerId);
-          drag = { sx: e.clientX, sy: e.clientY, ox: p.offsetLeft, oy: p.offsetTop };
-          p.style.zIndex = 5;
+        w.onpointerdown = e => {
+          if (G.locked || w.dataset.done) return;
+          w.setPointerCapture(e.pointerId);
+          drag = { sx: e.clientX, sy: e.clientY, ox: w.offsetLeft, oy: w.offsetTop };
+          w.style.zIndex = 20;
         };
-        p.onpointermove = e => {
+        w.onpointermove = e => {
           if (!drag) return;
-          p.style.left = (drag.ox + e.clientX - drag.sx) + "px";
-          p.style.top = (drag.oy + e.clientY - drag.sy) + "px";
+          w.style.left = (drag.ox + e.clientX - drag.sx) + "px";
+          w.style.top = (drag.oy + e.clientY - drag.sy) + "px";
         };
-        p.onpointerup = () => { if (!drag) return; drag = null; p.style.zIndex = 2; drop(); };
-        p.onpointercancel = () => { drag = null; };
+        w.onpointerup = () => { if (!drag) return; drag = null; if (!w.dataset.done) { w.style.zIndex = 3; checkDrop(); } };
+        w.onpointercancel = () => { drag = null; };
       });
     }
   };
