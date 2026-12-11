@@ -1,0 +1,661 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vita da Cani - Il mistero della zampa scomparsa</title>
+<style>
+  :root{--bg:#1d1b2e;--card:#2a2740;--ink:#f5efe6;--muted:#b9b1c9;--accent:#f2b544;--ok:#7bd389;--bad:#ff9b8a}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:radial-gradient(circle at top,#2f2a4d,var(--bg));color:var(--ink);min-height:100vh;display:flex;flex-direction:column;align-items:center}
+  header{width:100%;max-width:760px;display:flex;justify-content:space-between;align-items:center;padding:14px 18px;font-size:14px;color:var(--muted);gap:10px}
+  #timer{font-variant-numeric:tabular-nums;font-weight:700;color:var(--accent);white-space:nowrap}
+  .progress{width:120px;height:6px;background:#3a3558;border-radius:99px;overflow:hidden}
+  .progress>div{height:100%;background:var(--accent);width:0;transition:width .4s}
+  main{width:100%;max-width:760px;padding:8px 18px 48px;flex:1}
+  .screen{display:none}
+  .screen.active{display:block;animation:fade .4s ease}
+  @keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  h1{font-size:clamp(28px,6vw,40px);line-height:1.1;margin:24px 0 8px;color:var(--accent)}
+  h2{font-size:24px;margin:8px 0}
+  p{line-height:1.55}
+  .card{background:var(--card);border-radius:18px;padding:22px;margin:16px 0;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+  .stage-num{font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
+  button,a.btn{font:inherit;cursor:pointer;border:0;border-radius:12px;padding:12px 18px;background:var(--accent);color:#2b2100;font-weight:700;margin:6px 6px 6px 0;text-decoration:none;display:inline-block}
+  button:hover,a.btn:hover{filter:brightness(1.07)}
+  button:disabled{opacity:.6;cursor:default}
+  .ghost{background:transparent!important;color:var(--ink)!important;border:2px solid var(--muted)!important}
+  button.opt{display:block;width:100%;text-align:left;background:#3a3558;color:var(--ink);font-weight:500;margin:6px 0}
+  button.opt.right{background:var(--ok);color:#10301a}
+  button.opt.wrong{background:#6b2d3a}
+  input[type=text]{font:inherit;padding:12px;border-radius:12px;border:2px solid var(--muted);background:#1b192b;color:var(--ink);width:100%;max-width:260px;letter-spacing:.2em;text-align:center;font-size:20px;text-transform:uppercase}
+  .answer{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+  .feedback{min-height:26px;margin-top:10px;font-weight:600}
+  .good{color:var(--ok)} .bad{color:var(--bad)}
+  .hint{color:var(--muted);font-size:14px;margin-top:12px}
+  .note{background:#221f38;border-left:4px solid var(--accent);padding:12px 14px;border-radius:8px;font-style:italic}
+  .tag{display:inline-block;background:#3a3558;border-radius:999px;padding:4px 10px;margin:2px 4px 2px 0;font-size:13px}
+  .dogcard img,.fallback{width:100%;border-radius:14px;aspect-ratio:4/3;object-fit:cover;background:#111}
+  .fallback{background:#3a3558;display:flex;align-items:center;justify-content:center;color:var(--muted)}
+  .pattern{font-size:28px;letter-spacing:.2em;font-weight:700;color:var(--accent);display:block;margin:12px 0}
+  .lbl{font-size:13px;color:var(--muted);margin:0 0 4px}
+  .spot{display:grid;grid-template-columns:1fr;gap:12px}
+  @media(min-width:620px){.spot{grid-template-columns:1fr 1fr}}
+  .spot svg{width:100%;border-radius:12px;cursor:crosshair;display:block}
+  .wsgrid{border-collapse:collapse;margin:10px auto;font-family:monospace}
+  .wsgrid td{width:30px;height:30px;text-align:center;background:#3a3558;border:1px solid #221f38;font-weight:700;padding:0}
+  .wsgrid td.blank{background:transparent;border:none}
+  .words{list-style:none;padding:0;display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+  .words li{background:#3a3558;border-radius:999px;padding:4px 12px}
+  .words li.found{background:var(--ok);color:#10301a;text-decoration:line-through}
+  .cross{border-collapse:collapse;margin:10px auto}
+  .cross td{width:50px;height:50px;padding:0;text-align:center}
+  .cross td.blank{background:transparent}
+  .cross input{width:48px;height:48px;text-align:center;text-transform:uppercase;font-size:20px;border:2px solid var(--muted);border-radius:8px;background:#1b192b;color:var(--ink);padding:0}
+  .cross td.ok input{border-color:var(--ok)}
+  .clues{font-size:15px;color:var(--muted)}
+  .memory{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0}
+  .card-m{aspect-ratio:1;background:#3a3558;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:30px;cursor:pointer;user-select:none}
+  .card-m.open{background:#f5efe6}
+  .card-m.matched{background:var(--ok)}
+  .board{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;width:min(300px,90vw);margin:12px auto}
+  .tile{aspect-ratio:1;border-radius:10px;cursor:pointer;background-color:#3a3558;background-size:300% 300%}
+  .tile.empty{background:#221f38;cursor:default}
+  .scramble{font-size:24px;letter-spacing:.3em;font-weight:700;color:var(--accent);text-align:center;margin:12px 0}
+  .gate-note{font-size:15px}
+  footer{color:var(--muted);font-size:13px;text-align:center;padding:0 18px 24px}
+  footer a{color:var(--accent)}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="paw" viewBox="0 0 24 24">
+    <ellipse cx="12" cy="16" rx="5" ry="4.5"/>
+    <ellipse cx="5" cy="10" rx="2.2" ry="2.8"/>
+    <ellipse cx="9" cy="5.5" rx="2.2" ry="2.8"/>
+    <ellipse cx="15" cy="5.5" rx="2.2" ry="2.8"/>
+    <ellipse cx="19" cy="10" rx="2.2" ry="2.8"/>
+  </symbol>
+</svg>
+
+<header>
+  <span>🐾 Vita da Cani</span>
+  <span style="display:flex;align-items:center;gap:12px">
+    <span id="timer"></span>
+    <span class="progress"><div id="bar"></div></span>
+  </span>
+</header>
+
+<main>
+
+  <!-- GETTONE -->
+  <section class="screen active" id="gate">
+    <h1>Il mistero della zampa scomparsa</h1>
+    <div class="card">
+      <p>Per giocare serve un <strong>gettone</strong>. Il gettone è un'offerta libera per <strong>Vita da Cani</strong>: i cani del rifugio aspettano una famiglia, e ogni offerta aiuta a curarli.</p>
+      <p class="gate-note">Fai la tua offerta alla postazione o dal link qui sotto, poi inserisci il codice che ti verrà consegnato.</p>
+      <a class="btn" id="donateLink" href="#" target="_blank" rel="noopener">Vai alla pagina donazioni</a>
+      <div class="answer">
+        <input id="tokenInput" type="text" placeholder="Codice gettone" autocomplete="off" aria-label="Codice gettone">
+        <button id="tokenGo">Entra</button>
+      </div>
+      <div class="feedback" id="tokenMsg"></div>
+    </div>
+  </section>
+
+  <!-- INTRO -->
+  <section class="screen" id="intro">
+    <div class="card">
+      <div class="stage-num">Nuova indagine</div>
+      <h1 id="introTitle"></h1>
+      <p id="introText"></p>
+      <p class="hint">Il gioco dura circa cinque minuti: cinque stanze da risolvere, poi scoprirai quale cane ti aspetta.</p>
+      <button id="startBtn">Inizia le indagini</button>
+    </div>
+  </section>
+
+  <!-- STANZA -->
+  <section class="screen" id="station">
+    <div class="card">
+      <div class="stage-num" id="stageNum"></div>
+      <h2 id="stageTitle"></h2>
+      <div id="stageText"></div>
+      <div id="stage"></div>
+      <div class="feedback" id="feedback"></div>
+    </div>
+  </section>
+
+  <!-- FINALE -->
+  <section class="screen" id="finale">
+    <h1 id="finTitle"></h1>
+    <div class="card">
+      <p id="finStory"></p>
+      <p>Tempo di gioco: <strong id="finTime"></strong></p>
+      <p>Il cane che hai ritrovato è qui sotto. Un'offerta, anche piccola, aiuta l'associazione a curare e far conoscere i cani che aspettano ancora una casa.</p>
+      <a class="btn" id="donateBtn" href="#" target="_blank" rel="noopener">Fai un'offerta</a>
+      <button class="ghost" id="againBtn">Gioca ancora (nuovo gettone)</button>
+    </div>
+    <div id="dogBox"></div>
+  </section>
+
+</main>
+
+<footer>
+  Gioco per far conoscere i cani di <a href="https://www.vitadacani.org/gli-animali/cani-da-adottare/" target="_blank" rel="noopener">Vita da Cani ODV</a>. Foto e schede appartengono all'associazione.
+</footer>
+<script src="dogs.js"></script>
+<script>
+// ====== CONFIGURAZIONE ======
+const DONATION_URL = "https://www.vitadacani.org/"; // sostituisci con la pagina donazioni reale
+// Codici gettone validi. Sono generati dallo staff (vedi README). "DEMO-GIOCA" è solo per le prove: eliminalo prima dell'evento.
+const TOKEN_CODES = ["DEMO-GIOCA"];
+
+// ====== STORIE (ognuna ha 4 stanze + la stanza finale dell'anagramma) ======
+// {N} viene sostituito con il nome del cane scelto a caso per quella partita.
+const STORIES = [
+{ title:"Il mistero della zampa scomparsa",
+  intro:"Al canile Vita da Cani è sparita la medaglia d'oro a forma di zampa, il premio che i volontari appendono al collare del cane più fortunato del mese. Doveva andare a {N}, ma la cassetta è vuota. Segui le tracce.",
+  mech:["lock","pattern","seq","spot"], words:["OSSO","PALLA","CUCCIA"],
+  seq:["Le luci del canile si spengono","Il cancello del cortile viene lasciato aperto","La medaglia viene spostata dalla cassetta","Compare un'impronta di zampa sulla porta"],
+  end:"La medaglia non è mai stata davvero il premio di {N}: era solo un modo per dire «ci sono anch'io»." },
+{ title:"Il furto del Gran Premio",
+  intro:"Domenica al canile c'è la gara più attesa dell'anno. Poche ore prima, la palla d'oro di {N} è sparita dal campo. Ogni stanza ti avvicina alla verità.",
+  mech:["cross","memory","word","slide"], words:["PALLA","OSSO","CORSA"],
+  end:"La palla non era un trofeo: era il gioco preferito di {N}, e adesso è di nuovo in campo." },
+{ title:"Notte al Parcocanile",
+  intro:"Di notte qualcuno ha aperto il recinto dove dorme {N}. Il guardiano ha visto solo un'ombra e un'impronta nel fango.",
+  mech:["spot","riddle","seq","word"], words:["CUCCIA","RECINTO","GUINZAGLIO"],
+  seq:["Il guardiano sente un rumore","Il cancello del recinto di {N} è aperto","Un'impronta nel fango davanti alla porta","{N} viene trovato accanto al cancello"],
+  end:"Nessuno voleva scappare: {N} cercava solo il calore di una persona. Ora qualcuno può offrirglielo." },
+{ title:"La lettera di Nuvola",
+  intro:"In cortile è stata trovata una lettera firmata da Nuvola, la cagnolina senza collare. Chiede aiuto per {N}, che aspetta una casa. Ma la lettera è a pezzi.",
+  mech:["slide","pattern","cross","riddle"],
+  end:"Nuvola aveva ragione: {N} merita una famiglia che lo aspetti." },
+{ title:"Caccia alle ossa",
+  intro:"Qualcuno ha nascosto tutte le ossa del canile. {N} è l'unico che sa dove sono, ma non parla. Lo devi aiutare tu.",
+  mech:["word","memory","spot","lock"], words:["OSSO","BISCOTTO","ZAMPA"],
+  end:"Le ossa sono state ritrovate, e {N} ha scodinzolato per la prima volta da settimane." },
+{ title:"Il cane fantasma",
+  intro:"Ogni notte si sente abbaiare dietro la porta del magazzino, ma quando la si apre non c'è nessuno. Forse è il fantasma di {N}.",
+  mech:["riddle","slide","memory","pattern"],
+  end:"Il fantasma non esiste: c'era {N}, che aspettava solo che qualcuno aprisse la porta con gentilezza." },
+{ title:"Il diario rubato",
+  intro:"Dal registro dei volontari sono sparite le pagine che parlano di {N}. Ricostruisci la storia dai pezzi rimasti.",
+  mech:["cross","word","pattern","seq"], words:["DIARIO","CARTA","PENNA"],
+  seq:["{N} arriva al canile","Viene visitato dai volontari","Qualcuno scrive una pagina sul diario","Il diario sparisce dall'ufficio"],
+  end:"Le pagine rubate raccontavano già il lieto fine che {N} merita: una famiglia." },
+{ title:"Il tesoro del Parco",
+  intro:"Nel parco del canile è sepolto un tesoro: un collare dorato che appartiene a {N}. Per trovarlo devi risolvere i misteri del parco.",
+  mech:["memory","riddle","slide","word"], words:["TESORO","PARCO","COLLARE"],
+  end:"Il vero tesoro del parco è {N}, che aspetta chi lo porti a casa." },
+{ title:"La sveglia delle sette",
+  intro:"Ogni mattina alle sette i volontari portano da mangiare a tutti. Stamattina la ciotola di {N} era vuota e il cancello aperto.",
+  mech:["seq","lock","cross","spot"],
+  seq:["Il cancello viene aperto alle sette","La ciotola di {N} è vuota","Il volontario chiama i colleghi","Compaiono impronte nel cortile"],
+  end:"La ciotola è di nuovo piena, e {N} ha già trovato il suo volontario preferito." },
+{ title:"Il codice della cuccia",
+  intro:"La cuccia di {N} ha un lucchetto con una combinazione segreta. Ogni enigma ti dà un pezzo del codice.",
+  mech:["pattern","memory","spot","riddle"],
+  end:"Il codice era semplice: un cane che qualcuno apre la porta a casa propria." }
+];
+
+const RIDDLES = [
+  { q:"Lo appendi all'ingresso e lo usi per portare fuori il cane.", a:"GUINZAGLIO" },
+  { q:"Ci dorme dentro, ma non è un letto: è la sua casa piccola.", a:"CUCCIA" },
+  { q:"Lo lanci e lui torna sempre indietro, anche se non è un boomerang.", a:"PALLA" },
+  { q:"Sono croccanti, stanno nella ciotola e fanno felice ogni cane.", a:"CROCCHETTE" },
+  { q:"Scodinzola quando è felice e aspetta sempre la passeggiata.", a:"CANE" },
+  { q:"Lo fai ogni giorno con il cane, fuori di casa, per sgranchire le zampe.", a:"PASSEGGIATA" }
+];
+
+const SYMBOLS = ["🦴","🎾","🐾","🦮"];
+</script>
+<script>
+// ====== UTILITY ======
+const $ = id => document.getElementById(id);
+const norm = s => s.normalize("NFD").replace(/[̀-ͯ]/g,"").toUpperCase().replace(/[^A-Z0-9]/g,"");
+const short = d => d.n.split(/\s+/)[0].replace(/[^A-Za-zÀ-ÿ]/g,"");
+const shuffle = a => { a = a.slice(); for (let i = a.length-1; i > 0; i--) { const j = Math.floor(Math.random()*(i+1)); [a[i],a[j]] = [a[j],a[i]]; } return a; };
+const pick = a => a[Math.floor(Math.random()*a.length)];
+const fmt = s => String(Math.floor(s/60)).padStart(2,"0") + ":" + String(s%60).padStart(2,"0");
+const DOG_SHORT = d => short(d);
+
+function show(id){
+  document.querySelectorAll(".screen").forEach(s => s.classList.toggle("active", s.id === id));
+  window.scrollTo(0,0);
+}
+function setFb(ok, msg){ const el = $("feedback"); el.className = "feedback " + (ok ? "good" : "bad"); el.textContent = msg; }
+
+// ====== STATO ======
+let G = null;
+function fill(t){ return t.replace(/\{N\}/g, G.N); }
+
+// ====== MECCANISMI ======
+// Ogni meccanismo restituisce {title, text, html, init}. Richiama solved(msg) o wrong(msg).
+const MECH = {};
+const LABEL = { lock:"Il codice della cassetta", pattern:"Il collare strappato", seq:"La cronologia della notte",
+  spot:"Trova le differenze", slide:"Il ritratto a pezzi", word:"La griglia nascosta", cross:"Il mini cruciverba",
+  memory:"Le coppie perdute", riddle:"L'indovinello del canile", anagram:"Il nome ritrovato" };
+
+function answerBox(ph){ return `<div class="answer"><input id="ans" type="text" placeholder="${ph}" autocomplete="off"><button id="go">Controlla</button></div>`; }
+function wireAnswer(check){
+  const inp = $("ans");
+  const go = () => { if (!G.locked) check(inp.value); };
+  $("go").onclick = go;
+  inp.onkeydown = e => { if (e.key === "Enter") go(); };
+  inp.focus();
+}
+
+MECH.lock = () => {
+  const code = String(norm(G.N).length * 4);
+  return {
+    text: `Il post-it attaccato alla cassetta dice: <em>«Il codice è il numero di lettere del nome del cane scomparso, moltiplicato per le sue quattro zampe».</em>`,
+    html: answerBox("Codice a due cifre"),
+    init(){ wireAnswer(v => { if (v.trim() === code) solved("Click! La cassetta si apre."); else wrong("Il codice non è giusto: ricontrolla il post-it."); }); }
+  };
+};
+
+MECH.pattern = () => {
+  const target = norm(G.N);
+  const vis = new Set([0]); if (target.length > 3) vis.add(2);
+  const pat = [...target].map((ch,i) => vis.has(i) ? ch : "_").join(" ");
+  const matches = d => { const t = norm(short(d)); return t.length === target.length && [...t].every((ch,i) => !vis.has(i) || ch === target[i]); };
+  const cands = DOGS.filter(d => !matches(d) && norm(short(d)) !== target);
+  const same = shuffle(cands.filter(d => norm(short(d)).length === target.length));
+  const other = shuffle(cands.filter(d => norm(short(d)).length !== target.length));
+  const decoys = [...same, ...other].slice(0,3).map(short);
+  const opts = shuffle([G.N, ...decoys]);
+  return {
+    text: `Il collare del cane è stato strappato e restano visibili solo queste lettere: <span class="pattern">${pat}</span>Quale nome corrisponde?`,
+    html: `<div>${opts.map(o => `<button class="opt" data-v="${o}">${o}</button>`).join("")}</div>`,
+    init(){
+      document.querySelectorAll("#stage button.opt").forEach(b => b.onclick = () => {
+        if (G.locked) return;
+        if (b.dataset.v === G.N){ b.classList.add("right"); solved("Esatto, il collare è di " + G.N + "."); }
+        else { b.classList.add("wrong"); b.disabled = true; wrong("Non è quel nome."); }
+      });
+    }
+  };
+};
+
+MECH.seq = () => {
+  const evs = G.story.seq.map(fill);
+  const items = shuffle(evs.map((t,i) => ({t,i})));
+  let next = 0;
+  return {
+    text: "Rimetti in ordine gli eventi di quella notte. Clicca per primo l'evento che è successo prima.",
+    html: `<div>${items.map(x => `<button class="opt" data-i="${x.i}">${x.t}</button>`).join("")}</div>`,
+    init(){
+      const btns = [...document.querySelectorAll("#stage button.opt")];
+      btns.forEach(b => b.onclick = () => {
+        if (G.locked) return;
+        const i = +b.dataset.i;
+        if (i === next){
+          b.classList.add("right"); b.disabled = true; next++;
+          if (next === evs.length) solved("Cronologia completa!");
+          else setFb(true, "Giusto, continua.");
+        } else {
+          G.locked = true;
+          btns.forEach(x => x.disabled = true);
+          wrong("Non è l'ordine giusto: si ricomincia.");
+          setTimeout(() => { G.locked = false; btns.forEach(x => { x.disabled = false; x.classList.remove("right"); }); next = 0; }, 1000);
+        }
+      });
+    }
+  };
+};
+
+// Scena per le differenze: il lato destro ha 4 differenze.
+const SPOT_HOT = [
+  {id:"ciotola", name:"la ciotola", x:140, y:176, w:64, h:36},
+  {id:"osso",    name:"l'osso",     x:168, y:194, w:46, h:24},
+  {id:"pallina", name:"la pallina", x:44,  y:184, w:34, h:34},
+  {id:"stella",  name:"la stella",  x:290, y:2,   w:66, h:48}
+];
+function spotScene(right){
+  let s = `<rect width="360" height="220" fill="#2e4a3a"/>
+  <polygon points="30,95 95,40 160,95" fill="#8a5a3c"/>
+  <rect x="40" y="95" width="110" height="85" fill="#6b4a33"/>
+  <rect x="80" y="130" width="30" height="50" fill="#221f38"/>
+  <ellipse cx="240" cy="150" rx="50" ry="30" fill="#c9a66b"/>
+  <circle cx="285" cy="125" r="22" fill="#c9a66b"/>
+  <ellipse cx="300" cy="108" rx="8" ry="14" fill="#8a5a3c"/>
+  <circle cx="292" cy="120" r="3" fill="#222"/><circle cx="306" cy="130" r="3" fill="#222"/>
+  <circle cx="60" cy="200" r="8" fill="${right ? "#4aa3df" : "#e76f51"}"/>`;
+  if (!right){
+    s += `<path d="M150 186 h44 l-6 14 h-32 z" fill="#b8c4cc"/>
+    <rect x="176" y="204" width="28" height="7" rx="3" fill="#f5efe6"/>
+    <circle cx="176" cy="207" r="5" fill="#f5efe6"/><circle cx="204" cy="207" r="5" fill="#f5efe6"/>`;
+  } else {
+    s += `<polygon points="320,10 324,22 337,22 327,30 331,43 320,35 309,43 313,30 303,22 316,22" fill="#f2b544"/>`;
+  }
+  return s;
+}
+MECH.spot = () => {
+  const found = new Set();
+  return {
+    text: "Due scene quasi identiche. Nella scena di destra ci sono <strong>4 differenze</strong>: toccale nella scena di destra per trovarle.",
+    html: `<div class="spot">
+      <div><p class="lbl">Originale</p><svg viewBox="0 0 360 220">${spotScene(false)}</svg></div>
+      <div><p class="lbl">Trovate: <span id="spotCount">0</span>/4</p><svg id="spotR" viewBox="0 0 360 220">${spotScene(true)}</svg></div>
+    </div>`,
+    init(){
+      const svg = $("spotR");
+      svg.onclick = e => {
+        if (G.locked) return;
+        const r = svg.getBoundingClientRect();
+        const x = (e.clientX - r.left) / r.width * 360;
+        const y = (e.clientY - r.top) / r.height * 220;
+        const hit = SPOT_HOT.find(h => !found.has(h.id) && x >= h.x && x <= h.x + h.w && y >= h.y && y <= h.y + h.h);
+        if (hit){
+          found.add(hit.id);
+          $("spotCount").textContent = found.size;
+          setFb(true, "Trovata: " + hit.name + "!");
+          if (found.size === 4) solved("Hai trovato tutte le differenze.");
+        } else {
+          wrong("Qui non c'è nessuna differenza.");
+        }
+      };
+    }
+  };
+};
+
+// Ritratto a tessere (scorrevole 3x3)
+function portraitUrl(){
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300"><rect width="300" height="300" fill="#2e4a3a"/><circle cx="150" cy="150" r="110" fill="#c9a66b"/><ellipse cx="80" cy="95" rx="38" ry="60" fill="#8a5a3c" transform="rotate(-20 80 95)"/><ellipse cx="220" cy="95" rx="38" ry="60" fill="#8a5a3c" transform="rotate(20 220 95)"/><ellipse cx="115" cy="140" rx="14" ry="16" fill="#fff"/><ellipse cx="185" cy="140" rx="14" ry="16" fill="#fff"/><circle cx="118" cy="142" r="7" fill="#222"/><circle cx="182" cy="142" r="7" fill="#222"/><ellipse cx="150" cy="195" rx="22" ry="17" fill="#222"/><path d="M150 212 q-18 22 -34 8 M150 212 q18 22 34 8" stroke="#222" stroke-width="5" fill="none"/></svg>`;
+  return "url(\"data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg) + "\")";
+}
+MECH.slide = () => {
+  let arr = [0,1,2,3,4,5,6,7,8];
+  const nb = p => { const r = Math.floor(p/3), c = p%3, out = []; if (r>0) out.push(p-3); if (r<2) out.push(p+3); if (c>0) out.push(p-1); if (c<2) out.push(p+1); return out; };
+  for (let k = 0; k < 150; k++){ const b = arr.indexOf(8); const n = pick(nb(b)); [arr[b],arr[n]] = [arr[n],arr[b]]; }
+  const url = portraitUrl();
+  function render(){
+    const board = $("board");
+    board.innerHTML = "";
+    arr.forEach((v,i) => {
+      const t = document.createElement("div");
+      if (v === 8){ t.className = "tile empty"; }
+      else {
+        t.className = "tile";
+        t.style.backgroundImage = url;
+        t.style.backgroundPosition = ((v%3)*50) + "% " + (Math.floor(v/3)*50) + "%";
+        t.onclick = () => move(i);
+      }
+      board.appendChild(t);
+    });
+  }
+  function move(i){
+    if (G.locked) return;
+    const b = arr.indexOf(8);
+    if (nb(b).includes(i)){
+      [arr[b],arr[i]] = [arr[i],arr[b]];
+      render();
+      if (arr.every((v,k) => v === k)) solved("Il ritratto è di nuovo intero!");
+      else setFb(true, "Ci sei quasi.");
+    } else wrong("Questa tessera non può scorrere lì.");
+  }
+  return {
+    text: "Il ritratto di " + G.N + " è andato in pezzi. Scorri le tessere, una alla volta, nello spazio vuoto fino a ricomporlo.",
+    html: `<div id="board" class="board"></div>`,
+    init(){ render(); }
+  };
+};
+
+// Griglia di parole da trovare
+MECH.word = () => {
+  const letters = "ABCDEFGHILMNOPQRSTUVZ";
+  const words = [norm(G.N), ...(G.story.words || ["OSSO","PALLA","CUCCIA"]).map(norm)].slice(0,4);
+  const size = 10;
+  let grid;
+  do {
+    grid = Array.from({length:size}, () => Array(size).fill(""));
+    let ok = true;
+    for (const w of words){
+      let placed = false;
+      for (let t = 0; t < 400 && !placed; t++){
+        const dir = Math.random() < .5 ? [0,1] : [1,0];
+        const r = Math.floor(Math.random()*size), c = Math.floor(Math.random()*size);
+        if (r + dir[0]*(w.length-1) >= size || c + dir[1]*(w.length-1) >= size) continue;
+        let fits = true;
+        for (let k = 0; k < w.length; k++){
+          const cell = grid[r + dir[0]*k][c + dir[1]*k];
+          if (cell && cell !== w[k]) { fits = false; break; }
+        }
+        if (!fits) continue;
+        for (let k = 0; k < w.length; k++) grid[r + dir[0]*k][c + dir[1]*k] = w[k];
+        placed = true;
+      }
+      if (!placed) ok = false;
+    }
+    if (ok) break;
+  } while (true);
+  for (let r = 0; r < size; r++) for (let c = 0; c < size; c++)
+    if (!grid[r][c]) grid[r][c] = letters[Math.floor(Math.random()*letters.length)];
+  const rows = grid.map(row => `<tr>${row.map(ch => `<td>${ch}</td>`).join("")}</tr>`).join("");
+  const remaining = new Set(words);
+  return {
+    text: "Nella griglia sono nascoste 4 parole legate al cane. Trovale (in orizzontale o in verticale) e scrivile una alla volta.",
+    html: `<table class="wsgrid">${rows}</table>
+      <ul class="words">${words.map(w => `<li data-w="${w}">${w}</li>`).join("")}</ul>
+      <div class="answer"><input id="ans" type="text" placeholder="Parola trovata" autocomplete="off"><button id="go">Controlla</button></div>`,
+    init(){
+      wireAnswer(v => {
+        const w = norm(v);
+        if (remaining.has(w)){
+          remaining.delete(w);
+          document.querySelector(`#stage li[data-w="${w}"]`).classList.add("found");
+          $("ans").value = "";
+          if (remaining.size === 0) solved("Hai trovato tutte le parole!");
+          else setFb(true, "Trovata: " + w + ". Ne mancano " + remaining.size + ".");
+        } else wrong("Questa parola non è nella lista, o l'hai già scritta.");
+      });
+    }
+  };
+};
+
+// Mini cruciverba fisso
+const CROSS_SOL = ["PALLA","A.E..","S.C..","T.C..","O.A.."];
+MECH.cross = () => {
+  let rows = "";
+  for (let r = 0; r < 5; r++){
+    rows += "<tr>";
+    for (let c = 0; c < 5; c++){
+      const ch = CROSS_SOL[r][c];
+      rows += ch === "." ? `<td class="blank"></td>` : `<td><input data-r="${r}" data-c="${c}" maxlength="1" autocomplete="off"></td>`;
+    }
+    rows += "</tr>";
+  }
+  return {
+    text: `<div class="clues"><strong>Orizzontali</strong>: 1. Il gioco preferito dai cani (5)<br><strong>Verticali</strong>: 1. Quello che il cane mangia (5) · 2. Gesto affettuoso del cane, fatto con la lingua (5)</div>`,
+    html: `<table class="cross">${rows}</table><div class="answer"><button id="go">Controlla il cruciverba</button></div>`,
+    init(){
+      $("go").onclick = () => {
+        if (G.locked) return;
+        let all = true;
+        document.querySelectorAll("#stage input").forEach(inp => {
+          const r = +inp.dataset.r, c = +inp.dataset.c;
+          const ok = inp.value.toUpperCase() === CROSS_SOL[r][c];
+          inp.parentElement.classList.toggle("ok", ok);
+          if (!ok) all = false;
+        });
+        if (all) solved("Cruciverba completato!");
+        else wrong("Qualche lettera non va: le caselle verdi sono quelle giuste.");
+      };
+    }
+  };
+};
+
+// Memoria: 4 coppie
+MECH.memory = () => {
+  const cards = shuffle([...SYMBOLS, ...SYMBOLS]);
+  return {
+    text: "Trova le 4 coppie di oggetti del canile. Ricorda dove si trovano!",
+    html: `<div class="memory">${cards.map((s,i) => `<div class="card-m" data-i="${i}" data-s="${s}">❔</div>`).join("")}</div>`,
+    init(){
+      let open = [], matched = 0;
+      document.querySelectorAll("#stage .card-m").forEach(el => el.onclick = () => {
+        if (G.locked || el.classList.contains("open") || el.classList.contains("matched") || open.length === 2) return;
+        el.classList.add("open"); el.textContent = el.dataset.s; open.push(el);
+        if (open.length === 2){
+          G.locked = true;
+          const [a,b] = open;
+          setTimeout(() => {
+            if (a.dataset.s === b.dataset.s){
+              a.classList.replace("open","matched"); b.classList.replace("open","matched");
+              matched++; setFb(true, "Coppia trovata!");
+              if (matched === SYMBOLS.length) solved("Tutte le coppie sono tornate insieme!");
+            } else {
+              a.classList.remove("open"); b.classList.remove("open"); a.textContent = "❔"; b.textContent = "❔";
+            }
+            open = []; G.locked = false;
+          }, 700);
+        }
+      });
+    }
+  };
+};
+
+// Indovinello con risposta scritta
+MECH.riddle = () => {
+  const r = pick(RIDDLES);
+  return {
+    text: `Indovinello del canile: <em>«${r.q}»</em>`,
+    html: answerBox("Risposta"),
+    init(){ wireAnswer(v => { if (norm(v) === norm(r.a)) solved("Risposta giusta!"); else wrong("Non è quella parola, riprova."); }); }
+  };
+};
+
+// Anagramma del nome (ultima stanza)
+MECH.anagram = () => {
+  const target = norm(G.N);
+  let s = shuffle(target.split(""));
+  if (s.join("") === target && target.length > 1) s = s.reverse();
+  return {
+    text: `Il nome del cane ritrovato è scritto a pezzi: <div class="scramble">${s.join(" ")}</div>Riordinale e scrivi il nome.`,
+    html: answerBox("Nome del cane"),
+    init(){ wireAnswer(v => { if (norm(v) === target) solved("Lo hai ritrovato: " + G.N + "!"); else wrong("Non è ancora il nome giusto."); }); }
+  };
+};
+</script>
+<script>
+// ====== FLUSSO DI GIOCO ======
+function usedCodes(){
+  try { return JSON.parse(localStorage.getItem("vdcUsed") || "[]"); } catch(e){ return []; }
+}
+function saveUsed(list){
+  try { localStorage.setItem("vdcUsed", JSON.stringify(list)); } catch(e){}
+}
+
+function checkToken(){
+  const code = $("tokenInput").value.trim().toUpperCase();
+  const msg = $("tokenMsg");
+  const valid = TOKEN_CODES.map(c => c.toUpperCase());
+  if (!valid.includes(code)){
+    msg.className = "feedback bad"; msg.textContent = "Codice non valido. Chiedi allo staff il codice del tuo gettone.";
+    return;
+  }
+  const used = usedCodes();
+  if (used.includes(code)){
+    msg.className = "feedback bad"; msg.textContent = "Questo gettone è già stato usato su questo dispositivo.";
+    return;
+  }
+  used.push(code); saveUsed(used);
+  msg.textContent = "";
+  newGame();
+}
+
+function newGame(){
+  const story = pick(STORIES);
+  const dog = pick(DOGS);
+  G = { story, dog, N: short(dog), stations: [...story.mech, "anagram"], i: 0,
+        t0: Date.now(), timer: null, locked: false, done: false };
+  $("introTitle").textContent = story.title;
+  $("introText").textContent = fill(story.intro);
+  $("timer").textContent = "";
+  $("bar").style.width = "0%";
+  show("intro");
+}
+
+function beginGame(){
+  G.t0 = Date.now();
+  clearInterval(G.timer);
+  G.timer = setInterval(tick, 500);
+  tick();
+  nextStation();
+}
+
+function tick(){
+  if (!G) return;
+  $("timer").textContent = "⏱ " + fmt(Math.floor((Date.now() - G.t0) / 1000));
+}
+
+function nextStation(){
+  if (G.i >= G.stations.length) return finale();
+  const type = G.stations[G.i];
+  const m = MECH[type]();
+  G.locked = false;
+  G.done = false;
+  $("stageNum").textContent = `Stanza ${G.i+1} di ${G.stations.length}`;
+  $("stageTitle").textContent = LABEL[type];
+  $("stageText").innerHTML = m.text;
+  $("stage").innerHTML = m.html;
+  $("feedback").textContent = "";
+  $("feedback").className = "feedback";
+  $("bar").style.width = (G.i / G.stations.length * 100) + "%";
+  show("station");
+  m.init();
+}
+
+function solved(msg){
+  if (!G || G.done) return;
+  G.done = true; G.locked = true;
+  setFb(true, msg);
+  setTimeout(() => { G.i++; nextStation(); }, 1800);
+}
+
+function wrong(msg){ setFb(false, msg); }
+
+function dogCard(d){
+  const tags = [d.x, d.e, d.r].filter(Boolean).map(t => `<span class="tag">${t}</span>`).join("");
+  const rows = [
+    d.c ? `<p><strong>Carattere:</strong> ${d.c}</p>` : "",
+    d.h ? `<p><strong>La sua storia:</strong> ${d.h}</p>` : ""
+  ].join("");
+  const img = d.f
+    ? `<img src="https://www.vitadacani.org/wp-content/uploads/${d.f}" alt="Foto di ${d.n}">`
+    : `<div class="fallback">Foto sul sito ufficiale</div>`;
+  return `<div class="card dogcard">
+    ${img}
+    <h2>${d.n}</h2>
+    <p>${tags}</p>
+    ${rows || "<p class=\"hint\">Scheda completa sul sito ufficiale.</p>"}
+    <p class="hint">Informazioni dalle schede di Vita da Cani: possono cambiare, verificale sul sito prima di un'adozione.</p>
+    <a class="btn" href="https://www.vitadacani.org/portfolio-items/${d.s}/" target="_blank" rel="noopener">Scheda di ${d.n}</a>
+  </div>`;
+}
+
+function finale(){
+  clearInterval(G.timer);
+  $("timer").textContent = "";
+  $("bar").style.width = "100%";
+  $("finTitle").textContent = "Caso chiuso!";
+  $("finStory").textContent = fill(G.story.end);
+  $("finTime").textContent = fmt(Math.floor((Date.now() - G.t0) / 1000));
+  $("dogBox").innerHTML = dogCard(G.dog);
+  const img = document.querySelector("#dogBox img");
+  if (img) img.onerror = () => { img.replaceWith(Object.assign(document.createElement("div"), { className:"fallback", textContent:"Foto non disponibile: vedi la scheda" })); };
+  $("donateBtn").href = DONATION_URL;
+  show("finale");
+}
+
+// ====== COLLEGAMENTI ======
+$("donateLink").href = DONATION_URL;
+$("tokenGo").onclick = checkToken;
+$("tokenInput").onkeydown = e => { if (e.key === "Enter") checkToken(); };
+$("startBtn").onclick = beginGame;
+$("againBtn").onclick = () => { G = null; clearInterval(window._t); show("gate"); $("tokenInput").value = ""; $("tokenMsg").textContent = ""; };
+</script>
+</body>
+</html>
