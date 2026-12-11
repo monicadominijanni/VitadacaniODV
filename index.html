@@ -66,6 +66,14 @@
   .tile.empty{background:#221f38;cursor:default}
   .scramble{font-size:24px;letter-spacing:.3em;font-weight:700;color:var(--accent);text-align:center;margin:12px 0}
   .gate-note{font-size:15px}
+  .oddgrid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:12px 0}
+  .oddgrid div{aspect-ratio:1;display:flex;align-items:center;justify-content:center;font-size:26px;background:#3a3558;border-radius:10px;cursor:pointer;user-select:none}
+  .oddgrid div.right{background:var(--ok)}
+  .simon{display:grid;grid-template-columns:1fr 1fr;gap:12px;max-width:300px;margin:12px auto}
+  .pad{aspect-ratio:1;border-radius:18px;opacity:.5;margin:0;padding:0;border:0}
+  .pad.lit{opacity:1}
+  .match{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+  button.opt.sel{outline:3px solid var(--accent)}
   footer{color:var(--muted);font-size:13px;text-align:center;padding:0 18px 24px}
   footer a{color:var(--accent)}
 </style>
@@ -99,7 +107,7 @@
       <div class="stage-num">Nuova indagine</div>
       <h1 id="introTitle"></h1>
       <p id="introText"></p>
-      <p class="hint"><strong>Leggi con attenzione.</strong> Questo racconto non comparirà più: per alcune stanze ti servirà ricordare il nome del cane e i dettagli della storia. Il gioco dura circa cinque minuti: cinque stanze, poi scoprirai quale cane ti aspetta.</p>
+      <p class="hint"><strong>Leggi con attenzione.</strong> Questo racconto non comparirà più: per alcune stanze ti servirà ricordare il nome del cane e i dettagli della storia. Il gioco dura circa cinque minuti: dieci stanze, poi scoprirai quale cane ti aspetta.</p>
       <button id="startBtn">Inizia le indagini</button>
     </div>
   </section>
@@ -143,47 +151,47 @@ const DONATION_URL = "https://www.vitadacani.org/"; // sostituisci con la pagina
 const STORIES = [
 { title:"Il mistero della zampa scomparsa",
   intro:"Al canile Vita da Cani è sparita la medaglia d'oro a forma di zampa, il premio che i volontari appendono al collare del cane più fortunato del mese. Doveva andare a {N}, ma la cassetta è vuota. Segui le tracce.",
-  mech:["lock","pattern","seq","spot"], words:["OSSO","PALLA","CUCCIA"],
+  mech:["lock","pattern","seq","spot","match","odd","math","riddle","cross"], words:["OSSO","PALLA","CUCCIA"],
   seq:["Le luci del canile si spengono","Il cancello del cortile viene lasciato aperto","La medaglia viene spostata dalla cassetta","Compare un'impronta di zampa sulla porta"],
   end:"La medaglia non è mai stata davvero il premio di {N}: era solo un modo per dire «ci sono anch'io»." },
 { title:"Il furto del Gran Premio",
   intro:"Domenica al canile c'è la gara più attesa dell'anno. Poche ore prima, la palla d'oro di {N} è sparita dal campo. Ogni stanza ti avvicina alla verità.",
-  mech:["cross","memory","word","slide"], words:["PALLA","OSSO","CORSA"],
+  mech:["cross","memory","word","slide","simon","count","match","math","lock"], words:["PALLA","OSSO","CORSA"],
   end:"La palla non era un trofeo: era il gioco preferito di {N}, e adesso è di nuovo in campo." },
 { title:"Notte al Parcocanile",
   intro:"Di notte qualcuno ha aperto il recinto dove dorme {N}. Il guardiano ha visto solo un'ombra e un'impronta nel fango.",
-  mech:["spot","riddle","seq","word"], words:["CUCCIA","RECINTO","GUINZAGLIO"],
+  mech:["spot","riddle","seq","word","odd","pattern","simon","count","memory"], words:["CUCCIA","RECINTO","GUINZAGLIO"],
   seq:["Il guardiano sente un rumore","Il cancello del recinto di {N} è aperto","Un'impronta nel fango davanti alla porta","{N} viene trovato accanto al cancello"],
   end:"Nessuno voleva scappare: {N} cercava solo il calore di una persona. Ora qualcuno può offrirglielo." },
 { title:"La lettera di Nuvola",
   intro:"In cortile è stata trovata una lettera firmata da Nuvola, la cagnolina senza collare. Chiede aiuto per {N}, che aspetta una casa. Ma la lettera è a pezzi.",
-  mech:["slide","pattern","cross","riddle"],
+  mech:["slide","pattern","cross","riddle","match","math","odd","word","simon"],
   end:"Nuvola aveva ragione: {N} merita una famiglia che lo aspetti." },
 { title:"Caccia alle ossa",
   intro:"Qualcuno ha nascosto tutte le ossa del canile. {N} è l'unico che sa dove sono, ma non parla. Lo devi aiutare tu.",
-  mech:["word","memory","spot","lock"], words:["OSSO","BISCOTTO","ZAMPA"],
+  mech:["word","memory","spot","lock","count","simon","riddle","match","math"], words:["OSSO","BISCOTTO","ZAMPA"],
   end:"Le ossa sono state ritrovate, e {N} ha scodinzolato per la prima volta da settimane." },
 { title:"Il cane fantasma",
   intro:"Ogni notte si sente abbaiare dietro la porta del magazzino, ma quando la si apre non c'è nessuno. Forse è il fantasma di {N}.",
-  mech:["riddle","slide","memory","pattern"],
+  mech:["riddle","slide","memory","pattern","odd","cross","count","lock","match"],
   end:"Il fantasma non esiste: c'era {N}, che aspettava solo che qualcuno aprisse la porta con gentilezza." },
 { title:"Il diario rubato",
   intro:"Dal registro dei volontari sono sparite le pagine che parlano di {N}. Ricostruisci la storia dai pezzi rimasti.",
-  mech:["cross","word","pattern","seq"], words:["DIARIO","CARTA","PENNA"],
+  mech:["cross","word","pattern","seq","math","simon","spot","riddle","odd"], words:["DIARIO","CARTA","PENNA"],
   seq:["{N} arriva al canile","Viene visitato dai volontari","Qualcuno scrive una pagina sul diario","Il diario sparisce dall'ufficio"],
   end:"Le pagine rubate raccontavano già il lieto fine che {N} merita: una famiglia." },
 { title:"Il tesoro del Parco",
   intro:"Nel parco del canile è sepolto un tesoro: un collare dorato che appartiene a {N}. Per trovarlo devi risolvere i misteri del parco.",
-  mech:["memory","riddle","slide","word"], words:["TESORO","PARCO","COLLARE"],
+  mech:["memory","riddle","slide","word","lock","count","match","odd","math"], words:["TESORO","PARCO","COLLARE"],
   end:"Il vero tesoro del parco è {N}, che aspetta chi lo porti a casa." },
 { title:"La sveglia delle sette",
   intro:"Ogni mattina alle sette i volontari portano da mangiare a tutti. Stamattina la ciotola di {N} era vuota e il cancello aperto.",
-  mech:["seq","lock","cross","spot"],
+  mech:["seq","lock","cross","spot","simon","math","memory","riddle","count"],
   seq:["Il cancello viene aperto alle sette","La ciotola di {N} è vuota","Il volontario chiama i colleghi","Compaiono impronte nel cortile"],
   end:"La ciotola è di nuovo piena, e {N} ha già trovato il suo volontario preferito." },
 { title:"Il codice della cuccia",
   intro:"La cuccia di {N} ha un lucchetto con una combinazione segreta. Ogni enigma ti dà un pezzo del codice.",
-  mech:["pattern","memory","spot","riddle"],
+  mech:["pattern","memory","spot","riddle","word","match","slide","simon","count"],
   end:"Il codice era semplice: un cane che qualcuno apre la porta a casa propria." }
 ];
 
@@ -193,7 +201,13 @@ const RIDDLES = [
   { q:"Lo lanci e lui torna sempre indietro, anche se non è un boomerang.", a:"PALLA" },
   { q:"Sono croccanti, stanno nella ciotola e fanno felice ogni cane.", a:"CROCCHETTE" },
   { q:"Scodinzola quando è felice e aspetta sempre la passeggiata.", a:"CANE" },
-  { q:"Lo fai ogni giorno con il cane, fuori di casa, per sgranchire le zampe.", a:"PASSEGGIATA" }
+  { q:"Lo fai ogni giorno con il cane, fuori di casa, per sgranchire le zampe.", a:"PASSEGGIATA" },
+  { q:"È buono da rosicchiare e il cane ci gioca per ore.", a:"OSSO" },
+  { q:"La porta al collo il cane con il nome e il numero di telefono del padrone.", a:"TARGHETTA" },
+  { q:"Il comando che chiede al cane di mettersi con il sedere a terra.", a:"SEDUTO" },
+  { q:"Il premio che il cane riceve quando obbedisce bene.", a:"BISCOTTO" },
+  { q:"Il cane la muove avanti e indietro quando è felice.", a:"CODA" },
+  { q:"Ci mette il cibo e l'acqua, e la trovi sempre vicino alla cuccia.", a:"CIOTOLA" }
 ];
 
 const SYMBOLS = ["🦴","🎾","🐾","🦮"];
@@ -223,7 +237,8 @@ function fill(t){ return t.replace(/\{N\}/g, G.N); }
 const MECH = {};
 const LABEL = { lock:"Il codice della cassetta", pattern:"Il collare strappato", seq:"La cronologia della notte",
   spot:"Trova le differenze", slide:"Il ritratto a pezzi", word:"La griglia nascosta", cross:"Il mini cruciverba",
-  memory:"Le coppie perdute", riddle:"L'indovinello del canile", anagram:"Il nome ritrovato" };
+  memory:"Le coppie perdute", riddle:"L'indovinello del canile", anagram:"Il nome ritrovato",
+  odd:"Il cane intruso", simon:"Ripeti le zampe", count:"Quanti ossi?", match:"Abbina le parole", math:"Il conto delle crocchette" };
 
 function answerBox(ph){ return `<div class="answer"><input id="ans" type="text" placeholder="${ph}" autocomplete="off"><button id="go">Controlla</button></div>`; }
 function wireAnswer(check){
@@ -538,29 +553,38 @@ MECH.word = () => {
 };
 
 // Mini cruciverba fisso
-const CROSS_SOL = ["PALLA","A.E..","S.C..","T.C..","O.A.."];
+// Tre griglie diverse: una a caso per partita. Ogni riga è scritta come nella griglia (. = casella vuota).
+const CROSSES = [
+  { rows:["PALLA","A.E..","P.C..","P.C..","A.A.."], ans:"PALLA, PAPPA e LECCA",
+    clue:`<div class="clues"><strong>Orizzontali</strong>: 1. Il gioco preferito dai cani (5)<br><strong>Verticali</strong>: 1. Il cibo del cane, come si dice di solito (5) · 2. Il verbo del gesto affettuoso del cane con la lingua (5)</div>` },
+  { rows:["ZAMPA","..O.M","..R.I","..S.C","..O.O"], ans:"ZAMPA, MORSO e AMICO",
+    clue:`<div class="clues"><strong>Orizzontali</strong>: 1. La parte del cane che serve a camminare (5)<br><strong>Verticali</strong>: 1. Il gesto di chi stringe i denti su qualcosa (5) · 2. Il compagno fedele che ogni cane è per la sua famiglia (5)</div>` },
+  { rows:["COLLO","A...D","R...O","N...R","E...E"], ans:"COLLO, CARNE e ODORE",
+    clue:`<div class="clues"><strong>Orizzontali</strong>: 1. Qui si mette il collare (5)<br><strong>Verticali</strong>: 1. Il cibo di animale che ogni cane adora (5) · 2. Il profumo che il cane sente con il naso (5)</div>` }
+];
 MECH.cross = () => {
+  const X = pick(CROSSES), CS = X.rows;
   let rows = "";
   for (let r = 0; r < 5; r++){
     rows += "<tr>";
     for (let c = 0; c < 5; c++){
-      const ch = CROSS_SOL[r][c];
+      const ch = CS[r][c];
       rows += ch === "." ? `<td class="blank"></td>` : `<td><input data-r="${r}" data-c="${c}" maxlength="1" autocomplete="off"></td>`;
     }
     rows += "</tr>";
   }
   return {
-    text: `<div class="clues"><strong>Orizzontali</strong>: 1. Il gioco preferito dai cani (5)<br><strong>Verticali</strong>: 1. Quello che il cane mangia (5) · 2. Gesto affettuoso del cane, fatto con la lingua (5)</div>`,
+    text: X.clue,
     html: `<table class="cross">${rows}</table><div class="answer"><button id="go">Controlla il cruciverba</button></div>`,
     init(){
-      G.sol = "orizzontale PALLA, verticali PASTO e LECCA. Le lettere sono state inserite.";
-      G.reveal = () => { document.querySelectorAll("#stage input").forEach(inp => { const r = +inp.dataset.r, c = +inp.dataset.c; inp.value = CROSS_SOL[r][c]; inp.parentElement.classList.add("ok"); }); };
+      G.sol = "le parole erano " + X.ans + ". Le lettere sono state inserite.";
+      G.reveal = () => { document.querySelectorAll("#stage input").forEach(inp => { const r = +inp.dataset.r, c = +inp.dataset.c; inp.value = CS[r][c]; inp.parentElement.classList.add("ok"); }); };
       $("go").onclick = () => {
         if (G.locked) return;
         let all = true;
         document.querySelectorAll("#stage input").forEach(inp => {
           const r = +inp.dataset.r, c = +inp.dataset.c;
-          const ok = inp.value.toUpperCase() === CROSS_SOL[r][c];
+          const ok = inp.value.toUpperCase() === CS[r][c];
           inp.parentElement.classList.toggle("ok", ok);
           if (!ok) all = false;
         });
@@ -610,6 +634,127 @@ MECH.riddle = () => {
     text: `Indovinello del canile: <em>«${r.q}»</em>`,
     html: answerBox("Risposta"),
     init(){ G.sol = "la risposta era " + r.a + "."; G.reveal = () => { $("ans").value = r.a; }; wireAnswer(v => { if (norm(v) === norm(r.a)) solved("Risposta giusta!"); else wrong("Non è quella parola, riprova."); }); }
+  };
+};
+
+// Cane intruso: 25 cani uguali e uno diverso
+MECH.odd = () => {
+  const odd = Math.floor(Math.random() * 25);
+  return {
+    text: "Sul tavolo del canile ci sono 25 pupazzi di cane, tutti uguali tranne uno. Trovalo e toccalo.",
+    html: `<div class="oddgrid">${Array.from({length:25}, (_,i) => `<div data-i="${i}">${i === odd ? "🐩" : "🐕"}</div>`).join("")}</div>`,
+    init(){
+      G.sol = "il pupazzo diverso era il barboncino 🐩.";
+      G.reveal = () => { document.querySelector(`#stage .oddgrid div[data-i="${odd}"]`).classList.add("right"); };
+      document.querySelectorAll("#stage .oddgrid div").forEach(d => d.onclick = () => {
+        if (G.locked) return;
+        if (+d.dataset.i === odd) solved("Eccolo! Era l'unico diverso.");
+        else wrong("Quello è uguale agli altri.");
+      });
+    }
+  };
+};
+
+// Ripeti le zampe: una sequenza colorata da ripetere
+MECH.simon = () => {
+  const COL = [{n:"rosso", c:"#e76f51"}, {n:"giallo", c:"#f2b544"}, {n:"verde", c:"#6fbf73"}, {n:"blu", c:"#4aa3df"}];
+  const seq = Array.from({length:4}, () => Math.floor(Math.random() * 4));
+  return {
+    text: "Il cane ha imparato una sequenza di 4 zampe colorate. Guarda come si accendono, poi toccale nello stesso ordine.",
+    html: `<div class="simon">${COL.map((k,i) => `<button class="pad" data-i="${i}" style="background:${k.c}" aria-label="${k.n}"></button>`).join("")}</div><p class="hint" id="simonMsg"></p>`,
+    init(){
+      const id = G.i;
+      const pads = [...document.querySelectorAll("#stage .pad")];
+      G.sol = "la sequenza era " + seq.map(i => COL[i].n).join(", ") + ".";
+      let input = [];
+      const play = () => {
+        G.locked = true; input = [];
+        $("simonMsg").textContent = "Guarda...";
+        seq.forEach((v,k) => {
+          setTimeout(() => { if (G.i !== id) return; pads[v].classList.add("lit"); setTimeout(() => pads[v].classList.remove("lit"), 350); }, 400 + k*700);
+        });
+        setTimeout(() => { if (G.i !== id) return; G.locked = false; $("simonMsg").textContent = "Ora tocca a te."; }, 400 + seq.length*700);
+      };
+      pads.forEach(p => p.onclick = () => {
+        if (G.locked) return;
+        const i = +p.dataset.i;
+        p.classList.add("lit"); setTimeout(() => p.classList.remove("lit"), 250);
+        input.push(i);
+        const k = input.length - 1;
+        if (input[k] !== seq[k]) { wrong("Non è l'ordine giusto: ascolta di nuovo."); play(); }
+        else if (input.length === seq.length) solved("Sequenza ripetuta alla perfezione!");
+        else setFb(true, "Giusto, continua.");
+      });
+      play();
+    }
+  };
+};
+
+// Quanti ossi: conta gli oggetti sul tavolo
+MECH.count = () => {
+  const n = 4 + Math.floor(Math.random() * 6);
+  const others = ["🎾","🧸","🐟","🥎"];
+  const items = shuffle([...Array(n).fill("🦴"), ...Array.from({length: 16 - n}, () => pick(others))]);
+  return {
+    text: "Il volontario ha sparso dei giochi sul tavolo. Quanti sono gli ossi di gomma? Scrivi il numero.",
+    html: `<div class="scramble">${items.join(" ")}</div>${answerBox("Numero")}`,
+    init(){
+      G.sol = `erano ${n} ossi.`;
+      G.reveal = () => { $("ans").value = n; };
+      wireAnswer(v => { if (v.trim() === String(n)) solved("Esatto, erano " + n + " ossi!"); else wrong("Conta di nuovo gli ossi."); });
+    }
+  };
+};
+
+// Abbina parola e significato
+const PAIRS = [
+  {w:"CUCCIA", d:"La casetta del cane"},
+  {w:"GUINZAGLIO", d:"Serve per la passeggiata"},
+  {w:"CIOTOLA", d:"Il piatto dove c'è il cibo"},
+  {w:"BISCOTTO", d:"Il premio quando fa bene un comando"},
+  {w:"SPAZZOLA", d:"Serve per tenere il pelo in ordine"},
+  {w:"VACCINO", d:"La puntura che protegge dalle malattie"}
+];
+MECH.match = () => {
+  const P = shuffle(PAIRS).slice(0,4);
+  const rights = shuffle(P.map((p,i) => ({i, d:p.d})));
+  let selL = null;
+  const done = new Set();
+  return {
+    text: "Collega ogni parola alla sua spiegazione: tocca una parola a sinistra, poi la spiegazione giusta a destra.",
+    html: `<div class="match"><div>${P.map((p,i) => `<button class="opt" data-l="${i}">${p.w}</button>`).join("")}</div><div>${rights.map(r => `<button class="opt" data-r="${r.i}">${r.d}</button>`).join("")}</div></div>`,
+    init(){
+      G.sol = P.map(p => p.w + " = " + p.d).join("; ") + ".";
+      G.reveal = () => { P.forEach((p,i) => { document.querySelector(`#stage [data-l="${i}"]`).classList.add("right"); document.querySelector(`#stage [data-r="${i}"]`).classList.add("right"); }); };
+      const L = [...document.querySelectorAll("#stage [data-l]")], R = [...document.querySelectorAll("#stage [data-r]")];
+      L.forEach(b => b.onclick = () => { if (G.locked) return; L.forEach(x => x.classList.remove("sel")); selL = b; b.classList.add("sel"); });
+      R.forEach(b => b.onclick = () => {
+        if (G.locked || !selL) return;
+        const li = +selL.dataset.l, ri = +b.dataset.r;
+        if (li === ri){
+          selL.classList.remove("sel"); selL.classList.add("right"); b.classList.add("right");
+          selL.disabled = true; b.disabled = true; done.add(li); selL = null;
+          if (done.size === P.length) solved("Hai abbinato tutto!"); else setFb(true, "Giusto!");
+        } else {
+          selL.classList.remove("sel"); selL = null; wrong("Non si abbinano: riprova.");
+        }
+      });
+    }
+  };
+};
+
+// Il conto delle crocchette: un calcolo dal racconto
+MECH.math = () => {
+  const cani = 6 + Math.floor(Math.random() * 7), pasti = 2 + Math.floor(Math.random() * 2), crocc = 3 + Math.floor(Math.random() * 3);
+  const tot = cani * pasti * crocc;
+  return {
+    text: `Il volontario prepara la pappa per ${cani} cani. Ogni cane riceve ${crocc} crocchette a pasto, e ogni giorno ci sono ${pasti} pasti. Quante crocchette servono in un giorno?`,
+    html: answerBox("Numero"),
+    init(){
+      G.sol = `servono ${tot} crocchette: ${cani} × ${pasti} × ${crocc}.`;
+      G.reveal = () => { $("ans").value = tot; };
+      wireAnswer(v => { if (v.trim() === String(tot)) solved("Esatto, il conto è giusto!"); else wrong("Non è il numero giusto: ricontrolla il calcolo."); });
+    }
   };
 };
 
