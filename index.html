@@ -35,7 +35,8 @@
   .hint{color:var(--muted);font-size:14px;margin-top:12px}
   .note{background:#221f38;border-left:4px solid var(--accent);padding:12px 14px;border-radius:8px;font-style:italic}
   .tag{display:inline-block;background:#3a3558;border-radius:999px;padding:4px 10px;margin:2px 4px 2px 0;font-size:13px}
-  .dogcard img,.fallback{width:100%;border-radius:14px;aspect-ratio:4/3;object-fit:cover;background:#111}
+  .dogcard img{width:100%;max-height:70vh;object-fit:contain;border-radius:14px;background:#111;display:block}
+  .fallback{width:100%;border-radius:14px;aspect-ratio:4/3;background:#111}
   .fallback{background:#3a3558;display:flex;align-items:center;justify-content:center;color:var(--muted)}
   .pattern{font-size:28px;letter-spacing:.2em;font-weight:700;color:var(--accent);display:block;margin:12px 0}
   .lbl{font-size:13px;color:var(--muted);margin:0 0 4px}
@@ -85,6 +86,7 @@
   <span>🐾 Vita da Cani</span>
   <span style="display:flex;align-items:center;gap:12px">
     <span id="timer"></span>
+    <button id="soundBtn" class="ghost" style="margin:0;padding:6px 10px" aria-label="Attiva o disattiva i suoni">🔊</button>
     <span class="progress"><div id="bar"></div></span>
   </span>
 </header>
@@ -110,6 +112,7 @@
       <div id="stageText"></div>
       <div id="stage"></div>
       <div class="feedback" id="feedback"></div>
+      <div id="help"></div>
     </div>
   </section>
 
@@ -119,9 +122,8 @@
     <div class="card">
       <p id="finStory"></p>
       <p>Tempo di gioco: <strong id="finTime"></strong></p>
-      <p>Il cane che hai ritrovato è qui sotto. Un'offerta, anche piccola, aiuta l'associazione a curare e far conoscere i cani che aspettano ancora una casa.</p>
-      <a class="btn" id="donateBtn" href="#" target="_blank" rel="noopener">Fai un'offerta</a>
-      <button class="ghost" id="againBtn">Gioca ancora (nuovo gettone)</button>
+      <p>Il cane che hai ritrovato è qui sotto.</p>
+      <button class="ghost" id="againBtn">Gioca ancora</button>
     </div>
     <div id="dogBox"></div>
   </section>
@@ -210,7 +212,7 @@ function show(id){
   document.querySelectorAll(".screen").forEach(s => s.classList.toggle("active", s.id === id));
   window.scrollTo(0,0);
 }
-function setFb(ok, msg){ const el = $("feedback"); el.className = "feedback " + (ok ? "good" : "bad"); el.textContent = msg; }
+function setFb(ok, msg){ const el = $("feedback"); el.className = "feedback " + (ok ? "good" : "bad"); el.textContent = msg; playSound(ok); }
 
 // ====== STATO ======
 let G = null;
@@ -235,9 +237,9 @@ function wireAnswer(check){
 MECH.lock = () => {
   const code = String(norm(G.N).length * 4);
   return {
-    text: `Il post-it attaccato alla cassetta dice: <em>«Il codice è il numero di lettere del nome del cane scomparso, moltiplicato per le sue quattro zampe».</em>`,
-    html: answerBox("Codice a due cifre"),
-    init(){ wireAnswer(v => { if (v.trim() === code) solved("Click! La cassetta si apre."); else wrong("Il codice non è giusto: ricontrolla il post-it."); }); }
+    text: `Il post-it attaccato alla cassetta dice: <em>«Conta quante lettere ha il nome del cane scomparso. Poi moltiplica quel numero per 4, le zampe di un cane. Il risultato è il codice.»</em>`,
+    html: answerBox("Il codice"),
+    init(){ G.sol = `il codice è ${code}.`; G.reveal = () => { $("ans").value = code; }; wireAnswer(v => { if (v.trim() === code) solved("Click! La cassetta si apre."); else wrong("Il codice non è giusto: ricontrolla il post-it."); }); }
   };
 };
 
@@ -255,6 +257,8 @@ MECH.pattern = () => {
     text: `Il collare del cane è stato strappato e restano visibili solo queste lettere: <span class="pattern">${pat}</span>Quale nome corrisponde?`,
     html: `<div>${opts.map(o => `<button class="opt" data-v="${o}">${o}</button>`).join("")}</div>`,
     init(){
+      G.sol = `il collare è di ${G.N}.`;
+      G.reveal = () => { const b = document.querySelector(`#stage button.opt[data-v="${G.N}"]`); if (b) b.classList.add("right"); document.querySelectorAll("#stage button.opt").forEach(x => x.disabled = true); };
       document.querySelectorAll("#stage button.opt").forEach(b => b.onclick = () => {
         if (G.locked) return;
         if (b.dataset.v === G.N){ b.classList.add("right"); solved("Esatto, il collare è di " + G.N + "."); }
@@ -273,6 +277,8 @@ MECH.seq = () => {
     html: `<div>${items.map(x => `<button class="opt" data-i="${x.i}">${x.t}</button>`).join("")}</div>`,
     init(){
       const btns = [...document.querySelectorAll("#stage button.opt")];
+      G.sol = "l'ordine giusto è " + evs.map((t,i) => (i+1) + ". " + t).join(" · ") + ".";
+      G.reveal = () => { const box = btns[0].parentElement; [...btns].sort((a,b) => a.dataset.i - b.dataset.i).forEach(b => { b.disabled = true; b.classList.add("right"); box.appendChild(b); }); };
       btns.forEach(b => b.onclick = () => {
         if (G.locked) return;
         const i = +b.dataset.i;
@@ -291,42 +297,51 @@ MECH.seq = () => {
   };
 };
 
-// Scena per le differenze: il lato destro ha 4 differenze.
+// Differenze "in posto": stessa scena, quattro elementi cambiati di colore o di posizione.
 const SPOT_HOT = [
-  {id:"ciotola", name:"la ciotola", x:140, y:176, w:64, h:36},
-  {id:"osso",    name:"l'osso",     x:168, y:194, w:46, h:24},
-  {id:"pallina", name:"la pallina", x:44,  y:184, w:34, h:34},
-  {id:"stella",  name:"la stella",  x:290, y:2,   w:66, h:48}
+  {id:"pallina",  name:"la pallina",  x:44,  y:182, w:34, h:36},
+  {id:"ciotola",  name:"la ciotola",  x:140, y:182, w:58, h:26},
+  {id:"osso",     name:"l'osso",      x:100, y:196, w:48, h:24},
+  {id:"orecchio", name:"l'orecchio",  x:286, y:88,  w:28, h:40}
 ];
 function spotScene(right){
-  let s = `<rect width="360" height="220" fill="#2e4a3a"/>
+  const boneX = right ? 110 : 176;
+  const boneY = 204;
+  return `<rect width="360" height="220" fill="#2e4a3a"/>
   <polygon points="30,95 95,40 160,95" fill="#8a5a3c"/>
   <rect x="40" y="95" width="110" height="85" fill="#6b4a33"/>
   <rect x="80" y="130" width="30" height="50" fill="#221f38"/>
   <ellipse cx="240" cy="150" rx="50" ry="30" fill="#c9a66b"/>
   <circle cx="285" cy="125" r="22" fill="#c9a66b"/>
-  <ellipse cx="300" cy="108" rx="8" ry="14" fill="#8a5a3c"/>
+  <ellipse cx="300" cy="108" rx="8" ry="14" fill="${right ? "#222" : "#8a5a3c"}"/>
   <circle cx="292" cy="120" r="3" fill="#222"/><circle cx="306" cy="130" r="3" fill="#222"/>
-  <circle cx="60" cy="200" r="8" fill="${right ? "#4aa3df" : "#e76f51"}"/>`;
-  if (!right){
-    s += `<path d="M150 186 h44 l-6 14 h-32 z" fill="#b8c4cc"/>
-    <rect x="176" y="204" width="28" height="7" rx="3" fill="#f5efe6"/>
-    <circle cx="176" cy="207" r="5" fill="#f5efe6"/><circle cx="204" cy="207" r="5" fill="#f5efe6"/>`;
-  } else {
-    s += `<polygon points="320,10 324,22 337,22 327,30 331,43 320,35 309,43 313,30 303,22 316,22" fill="#f2b544"/>`;
-  }
-  return s;
+  <circle cx="60" cy="200" r="8" fill="${right ? "#4aa3df" : "#e76f51"}"/>
+  <path d="M150 186 h44 l-6 14 h-32 z" fill="${right ? "#6fbf73" : "#b8c4cc"}"/>
+  <rect x="${boneX}" y="${boneY}" width="28" height="7" rx="3" fill="#f5efe6"/>
+  <circle cx="${boneX}" cy="${boneY + 3}" r="5" fill="#f5efe6"/><circle cx="${boneX + 28}" cy="${boneY + 3}" r="5" fill="#f5efe6"/>`;
+}
+function spotRing(h){
+  const c = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+  c.setAttribute("cx", h.x + h.w/2);
+  c.setAttribute("cy", h.y + h.h/2);
+  c.setAttribute("r", Math.max(h.w, h.h)/2 + 4);
+  c.setAttribute("fill", "none");
+  c.setAttribute("stroke", "#7bd389");
+  c.setAttribute("stroke-width", "4");
+  return c;
 }
 MECH.spot = () => {
   const found = new Set();
   return {
-    text: "Due scene quasi identiche. Nella scena di destra ci sono <strong>4 differenze</strong>: toccale nella scena di destra per trovarle.",
+    text: "Due scene quasi identiche. Nella scena di destra ci sono <strong>4 cambiamenti</strong>: un colore o la posizione di qualcosa è diverso dall'originale. Toccali nella scena di destra.",
     html: `<div class="spot">
-      <div><p class="lbl">Originale</p><svg viewBox="0 0 360 220">${spotScene(false)}</svg></div>
+      <div><p class="lbl">Originale</p><svg id="spotL" viewBox="0 0 360 220">${spotScene(false)}</svg></div>
       <div><p class="lbl">Trovate: <span id="spotCount">0</span>/4</p><svg id="spotR" viewBox="0 0 360 220">${spotScene(true)}</svg></div>
     </div>`,
     init(){
+      G.sol = "pallina da arancio ad azzurro, ciotola da grigia a verde, osso spostato più a sinistra, orecchio da marrone a nero.";
       const svg = $("spotR");
+      G.reveal = () => { SPOT_HOT.forEach(h => { if (found.has(h.id)) return; found.add(h.id); svg.appendChild(spotRing(h)); $("spotL").appendChild(spotRing(h)); }); $("spotCount").textContent = found.size; };
       svg.onclick = e => {
         if (G.locked) return;
         const r = svg.getBoundingClientRect();
@@ -335,11 +350,13 @@ MECH.spot = () => {
         const hit = SPOT_HOT.find(h => !found.has(h.id) && x >= h.x && x <= h.x + h.w && y >= h.y && y <= h.y + h.h);
         if (hit){
           found.add(hit.id);
+          svg.appendChild(spotRing(hit));
+          $("spotL").appendChild(spotRing(hit));
           $("spotCount").textContent = found.size;
-          setFb(true, "Trovata: " + hit.name + "!");
-          if (found.size === 4) solved("Hai trovato tutte le differenze.");
+          setFb(true, "Trovato: " + hit.name + "!");
+          if (found.size === 4) solved("Hai trovato tutti e quattro i cambiamenti.");
         } else {
-          wrong("Qui non c'è nessuna differenza.");
+          wrong("Qui la scena è uguale all'originale.");
         }
       };
     }
@@ -390,6 +407,9 @@ MECH.slide = () => {
       frame.style.cssText = `position:absolute;left:0;top:0;width:${W}px;height:${H}px;border:2px dashed #b9b1c9;box-sizing:border-box;border-radius:6px`;
       puz.appendChild(frame);
       let placed = 0;
+      const parts = [];
+      G.sol = "i pezzi sono stati messi al loro posto, incastrati uno con l'altro.";
+      G.reveal = () => { parts.forEach(p => { if (p.w.dataset.done) return; p.w.style.left = (p.c*s - m) + "px"; p.w.style.top = (p.r*s - m) + "px"; p.w.style.zIndex = 2; p.w.dataset.done = "1"; }); };
       const total = R * C;
       const order = shuffle([...Array(total).keys()]);
       order.forEach((idx, i) => {
@@ -406,6 +426,7 @@ MECH.slide = () => {
           <path d="${d}" fill="none" stroke="#f5efe6" stroke-width="2" opacity=".7" style="pointer-events:none"/>
         </svg>`;
         puz.appendChild(w);
+        parts.push({ w, r, c });
 
         let drag = null;
         const checkDrop = () => {
@@ -482,6 +503,8 @@ MECH.word = () => {
       <ul class="words">${words.map(w => `<li data-w="${w}">${w === norm(G.N) ? "Il nome del cane" : w}</li>`).join("")}</ul>`,
     init(){
       const cellEl = (r,c) => document.querySelector(`#stage td[data-r="${r}"][data-c="${c}"]`);
+      G.sol = "le parole nascoste sono " + words.join(", ") + ": ora sono colorate nella griglia.";
+      G.reveal = () => { placements.forEach(p => { p.cells.forEach(([x,y]) => cellEl(x,y).classList.add("found")); const li = document.querySelector(`#stage li[data-w="${p.w}"]`); if (li) li.classList.add("found"); }); };
       let first = null;
       document.querySelectorAll("#stage td").forEach(td => td.onclick = () => {
         if (G.locked) return;
@@ -530,6 +553,8 @@ MECH.cross = () => {
     text: `<div class="clues"><strong>Orizzontali</strong>: 1. Il gioco preferito dai cani (5)<br><strong>Verticali</strong>: 1. Quello che il cane mangia (5) · 2. Gesto affettuoso del cane, fatto con la lingua (5)</div>`,
     html: `<table class="cross">${rows}</table><div class="answer"><button id="go">Controlla il cruciverba</button></div>`,
     init(){
+      G.sol = "orizzontale PALLA, verticali PASTO e LECCA. Le lettere sono state inserite.";
+      G.reveal = () => { document.querySelectorAll("#stage input").forEach(inp => { const r = +inp.dataset.r, c = +inp.dataset.c; inp.value = CROSS_SOL[r][c]; inp.parentElement.classList.add("ok"); }); };
       $("go").onclick = () => {
         if (G.locked) return;
         let all = true;
@@ -554,6 +579,8 @@ MECH.memory = () => {
     html: `<div class="memory">${cards.map((s,i) => `<div class="card-m" data-i="${i}" data-s="${s}">❔</div>`).join("")}</div>`,
     init(){
       let open = [], matched = 0;
+      G.sol = "ogni simbolo compare due volte: le coppie sono state scoperte.";
+      G.reveal = () => { document.querySelectorAll("#stage .card-m").forEach(el => { el.textContent = el.dataset.s; el.classList.remove("open"); el.classList.add("matched"); }); };
       document.querySelectorAll("#stage .card-m").forEach(el => el.onclick = () => {
         if (G.locked || el.classList.contains("open") || el.classList.contains("matched") || open.length === 2) return;
         el.classList.add("open"); el.textContent = el.dataset.s; open.push(el);
@@ -582,7 +609,7 @@ MECH.riddle = () => {
   return {
     text: `Indovinello del canile: <em>«${r.q}»</em>`,
     html: answerBox("Risposta"),
-    init(){ wireAnswer(v => { if (norm(v) === norm(r.a)) solved("Risposta giusta!"); else wrong("Non è quella parola, riprova."); }); }
+    init(){ G.sol = "la risposta era " + r.a + "."; G.reveal = () => { $("ans").value = r.a; }; wireAnswer(v => { if (norm(v) === norm(r.a)) solved("Risposta giusta!"); else wrong("Non è quella parola, riprova."); }); }
   };
 };
 
@@ -594,7 +621,7 @@ MECH.anagram = () => {
   return {
     text: `Il nome del cane ritrovato è scritto a pezzi: <div class="scramble">${s.join(" ")}</div>Riordinale e scrivi il nome.`,
     html: answerBox("Nome del cane"),
-    init(){ wireAnswer(v => { if (norm(v) === target) solved("Lo hai ritrovato: " + G.N + "!"); else wrong("Non è ancora il nome giusto."); }); }
+    init(){ G.sol = "il nome del cane è " + G.N + "."; G.reveal = () => { $("ans").value = G.N; }; wireAnswer(v => { if (norm(v) === target) solved("Lo hai ritrovato: " + G.N + "!"); else wrong("Non è ancora il nome giusto."); }); }
   };
 };
 </script>
@@ -627,6 +654,8 @@ function tick(){
 }
 
 function nextStation(){
+  clearTimeout(G.helpT);
+  $("help").innerHTML = "";
   if (G.i >= G.stations.length) return finale();
   const type = G.stations[G.i];
   const m = MECH[type]();
@@ -640,17 +669,33 @@ function nextStation(){
   $("feedback").className = "feedback";
   $("bar").style.width = (G.i / G.stations.length * 100) + "%";
   show("station");
+  G.sol = ""; G.reveal = null;
   m.init();
+  G.helpT = setTimeout(offerHelp, 60000);
 }
 
 function solved(msg){
   if (!G || G.done) return;
   G.done = true; G.locked = true;
+  clearTimeout(G.helpT); $("help").innerHTML = "";
   setFb(true, msg);
   setTimeout(() => { G.i++; nextStation(); }, 1800);
 }
 
 function wrong(msg){ setFb(false, msg); }
+
+// Dopo un minuto sulla stessa stanza compare "Mostra soluzione": nessuno resta bloccato.
+function offerHelp(){
+  if (!G || G.done) return;
+  $("help").innerHTML = `<p class="hint">Ti sei bloccato? Puoi vedere la soluzione e andare avanti, senza penalità.</p><button class="ghost" id="helpBtn">Mostra soluzione</button>`;
+  $("helpBtn").onclick = () => {
+    if (!G || G.done) return;
+    G.done = true; G.locked = true;
+    if (G.reveal) G.reveal();
+    $("help").innerHTML = `<p class="note">Soluzione: ${G.sol}</p><button id="skipBtn">Vai avanti</button>`;
+    $("skipBtn").onclick = () => { G.i++; nextStation(); };
+  };
+}
 
 function dogCard(d){
   const tags = [d.x, d.e, d.r].filter(Boolean).map(t => `<span class="tag">${t}</span>`).join("");
@@ -681,12 +726,37 @@ function finale(){
   $("dogBox").innerHTML = dogCard(G.dog);
   const img = document.querySelector("#dogBox img");
   if (img) img.onerror = () => { img.replaceWith(Object.assign(document.createElement("div"), { className:"fallback", textContent:"Foto non disponibile: vedi la scheda" })); };
-  $("donateBtn").href = DONATION_URL;
   show("finale");
 }
 
 // ====== COLLEGAMENTI ======
 $("startBtn").onclick = beginGame;
+
+// ====== SUONI ======
+// Suono positivo (due note in salita) per le risposte giuste, suono basso per le sbagliate.
+let soundOn = true, audioCtx = null;
+function tone(freq, start, dur, type, vol){
+  const t0 = audioCtx.currentTime + start;
+  const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+  o.type = type; o.frequency.setValueAtTime(freq, t0);
+  g.gain.setValueAtTime(vol, t0);
+  g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+  o.connect(g); g.connect(audioCtx.destination);
+  o.start(t0); o.stop(t0 + dur + 0.02);
+}
+function playSound(ok){
+  if (!soundOn) return;
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    if (ok){ tone(880, 0, 0.12, "sine", 0.18); tone(1320, 0.13, 0.2, "sine", 0.18); }
+    else { tone(180, 0, 0.35, "sawtooth", 0.12); }
+  } catch(e){}
+}
+$("soundBtn").onclick = () => {
+  soundOn = !soundOn;
+  $("soundBtn").textContent = soundOn ? "🔊" : "🔇";
+};
 $("againBtn").onclick = () => { clearInterval(G && G.timer); newGame(); };
 newGame();
 </script>
